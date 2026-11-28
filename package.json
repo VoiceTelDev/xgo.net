@@ -24,10 +24,11 @@
 	},
 	"devDependencies": {
 		"@11ty/eleventy": "^3.1.7",
-		"@vitest/coverage-v8": "^4.1.12",
+		"@vitest/coverage-istanbul": "^4.1.12",
 		"eslint": "^9.39.5",
 		"globals": "^15.15.0",
 		"html-validate": "^11.0.0",
+		"js-yaml": "^4.3.2",
 		"prettier": "^3.9.10",
 		"stylelint": "^17.16.0",
 		"stylelint-config-standard": "^40.0.0",

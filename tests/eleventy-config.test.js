@@ -1,15 +1,33 @@
+import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import Eleventy from "@11ty/eleventy";
+import yaml from "js-yaml";
 import configure from "../eleventy.config.js";
 
+const SPEC_PATH = "src/developers/openapi.yaml";
+const METHODS = ["get", "put", "post", "patch", "delete"];
+
+/** An operationId as the reference's anchor: "lookupCallerName" is "lookup-caller-name". */
+function anchor(operationId) {
+	return operationId.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+}
+
+/** The built pages under a URL prefix. A page that is not written has no URL. */
+function under(pages, prefix) {
+	return pages.filter((p) => typeof p.url === "string" && p.url.startsWith(prefix));
+}
+
 describe("eleventy.config.js", () => {
-	it("reads src/, writes _site/, and copies src/assets to /assets", () => {
+	it("reads src/, writes _site/, and copies the assets and the OpenAPI spec", () => {
 		const passthrough = [];
 		const config = configure({ addPassthroughCopy: (map) => passthrough.push(map) });
 
 		expect(config.dir).toEqual({ input: "src", output: "_site" });
 		expect(config.htmlTemplateEngine).toBe("njk");
-		expect(passthrough).toEqual([{ "src/assets": "assets" }]);
+		expect(passthrough).toEqual([
+			{ "src/assets": "assets" },
+			{ [SPEC_PATH]: "developers/openapi.yaml" },
+		]);
 	});
 });
 
@@ -56,6 +74,14 @@ describe("site build", () => {
 			"/solutions/sales-crm-enrichment/",
 			"/solutions/data-providers/",
 			"/developers/",
+			"/developers/api/",
+			"/developers/api/health/",
+			"/developers/api/lookups/",
+			"/developers/api/accounts/",
+			"/developers/api/api-keys/",
+			"/developers/api/jobs/",
+			"/developers/api/webhooks/",
+			"/developers/api/verifications/",
 			"/pricing/",
 			"/about/",
 			"/contact/",
@@ -86,8 +112,70 @@ describe("site build", () => {
 		expect(sitemap).toBeDefined();
 		expect(sitemap.content).toContain("<loc>https://xgo.net/</loc>");
 		expect(sitemap.content).toContain("<loc>https://xgo.net/products/</loc>");
+		expect(sitemap.content).toContain("<loc>https://xgo.net/developers/api/</loc>");
+		expect(sitemap.content).toContain(
+			"<loc>https://xgo.net/developers/api/verifications/</loc>"
+		);
 		expect(sitemap.content).not.toContain("404.html");
 		expect(sitemap.content).not.toContain("/terms/");
+	});
+
+	it("documents every operation in the OpenAPI spec", async () => {
+		const pages = await build();
+		const spec = yaml.load(readFileSync(SPEC_PATH, "utf8"));
+		const operations = Object.values(spec.paths).flatMap((item) =>
+			METHODS.filter((method) => item[method]).map((method) => item[method])
+		);
+		const overview = pages.find((p) => p.url === "/developers/api/");
+		const reference = under(pages, "/developers/api/");
+		const html = reference.map((p) => p.content).join("\n");
+
+		expect(operations.length).toBeGreaterThan(30);
+		expect(overview.content.match(/class="api-index__row"/g)).toHaveLength(operations.length);
+		for (const operation of operations) {
+			expect(html).toContain(
+				`<article id="${anchor(operation.operationId)}" class="api-entry"`
+			);
+		}
+		for (const name of Object.keys(spec.webhooks)) {
+			expect(html).toContain(`<article id="event-${anchor(name)}" class="api-entry"`);
+		}
+		for (const code of spec.components.schemas.Billing.properties.reason.enum) {
+			expect(overview.content, code).toContain(
+				`<code class="api-fields__name">${code}</code>`
+			);
+		}
+		for (const code of spec.components.schemas.GroupStatus.enum) {
+			expect(overview.content, code).toContain(`<dt class="api-errors__status">${code}</dt>`);
+		}
+		for (const code of spec.components.schemas.Problem.properties.code.enum) {
+			expect(overview.content, code).toContain(`<li><code>${code}</code></li>`);
+		}
+	});
+
+	it("shows each lookup with a working request and the price list's charge", async () => {
+		const pages = await build();
+		const products = JSON.parse(readFileSync("src/_data/products.json", "utf8"));
+		const lookups = pages.find((p) => p.url === "/developers/api/lookups/").content;
+		const text = lookups.replace(/<[^>]+>/g, "").replaceAll("&quot;", '"');
+
+		for (const [id, product] of [
+			["lookup-caller-name", "cnam"],
+			["lookup-carrier", "carrier"],
+			["lookup-lrn", "lrn"],
+			["lookup-enrichment", "enrich"],
+		]) {
+			const section = text.slice(text.indexOf(`/lookups/${id.replace("lookup-", "")}`));
+			const micros = Math.round(Number(products[product].price) * 1_000_000);
+			expect(lookups).toContain(`<article id="${id}" class="api-entry"`);
+			expect(section, id).toContain(`"amountMicros": ${micros}`);
+		}
+		expect(text).toContain(
+			'curl -X POST "https://api.xgo.net/v1/accounts/$XGO_ACCOUNT_ID/lookups/caller-name"'
+		);
+		expect(text).toContain('-H "Authorization: Bearer $XGO_API_KEY"');
+		expect(text).toContain("Needs a key with the lookup permission.");
+		expect(text).toContain('"reason": "combined_answered"');
 	});
 
 	it("stages the site behind the coming-soon page when XGO_STAGING=1", async () => {

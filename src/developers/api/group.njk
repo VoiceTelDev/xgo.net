@@ -1,0 +1,124 @@
+---
+layout: layouts/base.njk
+pagination:
+  data: api.groups
+  size: 1
+  alias: group
+  addAllPagesToCollections: true
+permalink: "/developers/api/{{ group.slug }}/"
+eleventyComputed:
+  title: "{{ group.name }} API reference"
+  description: "{{ group.name }} in the xGO API: each operation's parameters, request body, response fields, errors, and a working example."
+---
+{%- from "partials/api-macros.njk" import method, fields, sample, nav %}
+
+<section class="page-hero page-hero--crumbs page-hero--short" aria-labelledby="page-title">
+	<div class="wrap">
+		{%- set crumbs = [{ label: "Developers", href: "/developers/" }, { label: "API reference", href: "/developers/api/" }] %}
+		{%- set crumbCurrent = group.name %}
+		{%- include "partials/crumbs.njk" %}
+		<div class="api-head">
+			<p class="label label--ink">API reference</p>
+			<h1 id="page-title" class="h1">{{ group.name }}</h1>
+			{%- for paragraph in group.description %}
+			<p class="text measure-lg">{{ paragraph | safe }}</p>
+			{%- endfor %}
+		</div>
+	</div>
+</section>
+
+<section class="section section--line section--tight" aria-label="{{ group.name }} operations">
+	<div class="wrap api-layout">
+		{{ nav(api.groups, group.slug) }}
+		<div class="api-main">
+			{%- for operation in group.operations %}
+			<article id="{{ operation.id }}" class="api-entry" aria-labelledby="{{ operation.id }}-title">
+				<div class="api-entry__doc">
+					<p class="api-entry__route">{{ method(operation.method) }}<code class="api-entry__path">{{ operation.path }}</code></p>
+					<h2 id="{{ operation.id }}-title" class="h3 api-entry__title">{{ operation.summary }}</h2>
+					{%- for paragraph in operation.description %}
+					<p class="text-sm">{{ paragraph | safe }}</p>
+					{%- endfor %}
+					<p class="api-entry__access">
+						{%- if operation.public %}
+						Public. No API key needed.
+						{%- elif operation.permission %}
+						Needs a key with the <code>{{ operation.permission }}</code> permission.
+						{%- else %}
+						Needs an API key.
+						{%- endif %}
+					</p>
+
+					{%- if operation.parameters.length %}
+					<h3 class="label api-entry__heading">Parameters</h3>
+					{{ fields(operation.parameters, operation.summary ~ ": parameters", true) }}
+					{%- endif %}
+
+					{%- if operation.request %}
+					<h3 class="label api-entry__heading">Request body</h3>
+					<p class="api-entry__note">{{ operation.request.description | safe }} Sent as {% for type in operation.request.contentTypes %}<code>{{ type }}</code>{% if not loop.last %} or {% endif %}{% endfor %}.</p>
+					{%- if operation.request.fields.length %}
+					{{ fields(operation.request.fields, operation.summary ~ ": request body") }}
+					{%- endif %}
+					{%- endif %}
+
+					{%- if operation.success %}
+					<h3 class="label api-entry__heading">Response {{ operation.success.status }}</h3>
+					<p class="api-entry__note">{{ operation.success.description | safe }}</p>
+					{%- if operation.success.headers.length %}
+					{{ fields(operation.success.headers, operation.summary ~ ": response headers") }}
+					{%- endif %}
+					{%- if operation.success.fields.length %}
+					{{ fields(operation.success.fields, operation.summary ~ ": response fields") }}
+					{%- endif %}
+					{%- endif %}
+
+					{%- if operation.errors.length %}
+					<h3 class="label api-entry__heading">Errors</h3>
+					<dl class="api-errors">
+						{%- for error in operation.errors %}
+						<div class="api-errors__row">
+							<dt class="api-errors__status">{{ error.status }}</dt>
+							<dd class="api-errors__text">{{ error.description | safe }}</dd>
+						</div>
+						{%- endfor %}
+					</dl>
+					{%- endif %}
+				</div>
+				<div class="api-entry__code">
+					{{ sample("Request", "curl", "", operation.curl) }}
+					{%- if operation.success and operation.success.sample %}
+					{{ sample("Response", operation.success.status ~ " · " ~ operation.success.contentType, operation.success.sample.html, operation.success.sample.text) }}
+					{%- endif %}
+				</div>
+			</article>
+			{%- endfor %}
+
+			{%- if group.events.length %}
+			<div class="api-events">
+				<h2 class="h3">Events sent to your URL</h2>
+				<p class="text-sm">Each event is an HTTPS <code>POST</code> to the account's webhook URL. Answer with any 2xx status to accept it.</p>
+			</div>
+			{%- for event in group.events %}
+			<article id="event-{{ event.id }}" class="api-entry" aria-labelledby="event-{{ event.id }}-title">
+				<div class="api-entry__doc">
+					<p class="api-entry__route"><span class="api-method api-method--event">Event</span>{% if event.type %}<code class="api-entry__path">{{ event.type }}</code>{% endif %}</p>
+					<h3 id="event-{{ event.id }}-title" class="h3 api-entry__title">{{ event.summary }}</h3>
+					{%- for paragraph in event.description %}
+					<p class="text-sm">{{ paragraph | safe }}</p>
+					{%- endfor %}
+					<h4 class="label api-entry__heading">Headers</h4>
+					{{ fields(event.headers, event.summary ~ ": headers") }}
+					<h4 class="label api-entry__heading">Body</h4>
+					<p class="api-entry__note">{{ event.request.description | safe }}</p>
+					{{ fields(event.request.fields, event.summary ~ ": body") }}
+				</div>
+				<div class="api-entry__code">
+					{{ sample("Event body", event.request.contentType, event.request.sample.html, event.request.sample.text) }}
+				</div>
+			</article>
+			{%- endfor %}
+			{%- endif %}
+		</div>
+	</div>
+</section>

@@ -29,21 +29,36 @@ src/
   _data/site.json            Brand, URL, navigation, footer columns, form endpoints
   _data/products.json        Product names, URLs, field codes, and taglines used across pages
   _data/build.js             Commit hash for cache-busting asset URLs, current year
+  _data/api.js               The API reference's data, built from the OpenAPI spec
+  developers/openapi.yaml    The OpenAPI spec, published as it is at /developers/openapi.yaml
+  developers/api/            The API reference: index.njk (overview) and group.njk (one page per tag)
   _includes/layouts/base.njk Document shell: metadata, Open Graph, icons, header, footer
-  _includes/partials/        header, footer, logo, symbol, crumbs, cta-card, related, code-sample, macros
+  _includes/partials/        header, footer, logo, symbol, crumbs, cta-card, related, code-sample, macros, api-macros
   assets/css/site.css        The single shared stylesheet (tokens, base, layout, components)
   assets/js/site.js          Mobile menu, homepage lookup demo, form submission
   assets/fonts/              Instrument Sans (variable) and Fragment Mono, Latin subsets, SIL OFL
   assets/img/                Logo SVGs, favicon, touch icon, social preview image
-tests/                       Vitest build tests
+tests/                       Vitest build tests and unit tests
 tools/lint-html.mjs          html-validate over the built site
+tools/openapi-reference.mjs  Turns an OpenAPI document into the reference pages' data
 ```
 
 ### Design system
 
 Colours, type, spacing, and radii are CSS custom properties at the top of `site.css`; the values come from the xGO brand guide (Ink `#0e1014`, Signal `#ff5a1f`, Paper, Mist, Graphite, Slate, Smoke, Ash). Class names follow BEM (`block__element--modifier`). Reusable pieces include `.section` variants, `.split` (label column + body), `.pair` (two-column rows), `.grid` with `--min`/`--gap`, `.card`, `.panel` + `.trace` (the node-and-rail demo), `.dash-card` (anything in development), `.chip`, `.btn` variants, `.faq`, `.returns`, `.steps`, `.table-card` + `.data-table`, `.form` + `.input`, and `.cta-card`.
 
-Status language is deliberate: GhostVerify is always "Coming soon" or "In development", and responses and example data are labelled "Illustrative". Rates on `/pricing/` come from the `price` field of each product in `src/_data/products.json`; they must match the prices set in the portal's admin settings, so change both together.
+Status language is deliberate: GhostVerify is always "Coming soon" or "In development", and the simplified response panels on product pages are labelled "Illustrative". JSON responses shown in code blocks are real examples from the API reference data. Rates on `/pricing/` come from the `price` field of each product in `src/_data/products.json`; they must match the prices set in the portal's admin settings, so change both together.
+
+## API reference
+
+`/developers/api/` is generated from `src/developers/openapi.yaml`, a copy of `api/openapi.yaml` in the API's own repository. Nothing about an operation is written by hand: its parameters, fields, errors, and examples all come from the spec. To publish a new version of the API, copy the spec over and rebuild:
+
+```bash
+cp ../api.xgo.net/api/openapi.yaml src/developers/openapi.yaml
+npm run quality
+```
+
+The copy is published byte for byte, so it is excluded from Prettier. `src/_data/api.js` holds the few things the spec does not say: which product's price each lookup example charges (from `products.json`), what each billing reason and group status means, and the permission the lookups need. A reason or status the spec adds fails the build until it is described there.
 
 ## Forms
 

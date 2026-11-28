@@ -5,7 +5,13 @@ export default [
 		ignores: ["_site/", "node_modules/", "coverage/"],
 	},
 	{
-		files: ["tests/**/*.js", "tools/**/*.{js,mjs}", "eleventy.config.js", "vitest.config.js"],
+		files: [
+			"tests/**/*.js",
+			"tools/**/*.{js,mjs}",
+			"src/_data/**/*.js",
+			"eleventy.config.js",
+			"vitest.config.js",
+		],
 		languageOptions: {
 			ecmaVersion: 2024,
 			sourceType: "module",

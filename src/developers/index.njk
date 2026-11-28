@@ -1,7 +1,7 @@
 ---
 layout: layouts/base.njk
 title: "Developers"
-description: "Bring caller-name, carrier, and routing data into your application through structured REST APIs. Review the illustrative response and the fields each xGO product returns."
+description: "Bring caller-name, carrier, and routing data into your application through a REST API. See what a lookup returns, then read the API reference for every operation."
 ---
 {%- from "partials/macros.njk" import arrow, dot %}
 
@@ -13,7 +13,7 @@ description: "Bring caller-name, carrier, and routing data into your application
 			<p class="lede measure">Bring caller-name, carrier, and routing data into your application through structured APIs.</p>
 			<p class="text measure">Explore available products, review response fields, and integrate the information your application needs.</p>
 			<div class="actions">
-				<a class="btn btn--signal" href="#response">View API Documentation</a>
+				<a class="btn btn--signal" href="/developers/api/">Read the API Reference</a>
 				<a class="btn btn--line-dark" href="/contact/">Get API Access</a>
 			</div>
 		</div>
@@ -22,10 +22,10 @@ description: "Bring caller-name, carrier, and routing data into your application
 				<p class="label">Product</p>
 				<p class="label">Returns</p>
 			</div>
-			<a class="drow" href="/products/caller-name-lookup/"><span class="drow__name">Caller Name Lookup</span><span class="drow__code">caller_name</span></a>
-			<a class="drow" href="/products/carrier-lookup/"><span class="drow__name">Carrier Lookup</span><span class="drow__code">carrier · routing</span></a>
-			<a class="drow" href="/products/lrn-lookup/"><span class="drow__name">LRN Lookup</span><span class="drow__code">routing.lrn</span></a>
-			<a class="drow" href="/products/phone-enrichment/"><span class="drow__name">{{ dot("dot--9") }}Phone Enrichment</span><span class="drow__code">all of the above</span></a>
+			<a class="drow" href="/products/caller-name-lookup/"><span class="drow__name">Caller Name Lookup</span><span class="drow__code">callerName</span></a>
+			<a class="drow" href="/products/carrier-lookup/"><span class="drow__name">Carrier Lookup</span><span class="drow__code">carrier</span></a>
+			<a class="drow" href="/products/lrn-lookup/"><span class="drow__name">LRN Lookup</span><span class="drow__code">routing</span></a>
+			<a class="drow" href="/products/phone-enrichment/"><span class="drow__name">{{ dot("dot--9") }}Phone Enrichment</span><span class="drow__code">all three</span></a>
 		</nav>
 	</div>
 </section>
@@ -67,27 +67,30 @@ description: "Bring caller-name, carrier, and routing data into your application
 			<p class="label split__label">Example API response</p>
 			<div class="split__body">
 				<h2 id="resp-title" class="h2">See what a lookup returns.</h2>
-				<p class="lede measure">An illustrative xGO response for a combined Phone Enrichment lookup, with each field described.</p>
+				<p class="lede measure">The response to a Phone Enrichment lookup. Each group of fields carries its own status, and the billing member says what the query cost.</p>
 			</div>
 		</div>
 		<div class="response">
 			<div class="response__code">
-				{%- set code = { name: "Phone Enrichment", label: "Illustrative xGO response" } %}
+				{%- set code = { name: "Phone Enrichment", label: "Example response" } %}
 				{%- include "partials/code-sample.njk" %}
-				<p class="caption mt-sm">Illustrative xGO response. Proposed wrapper, not an existing endpoint.</p>
+				<p class="caption mt-sm">Example response. Not every field is available for every number. The <a class="api-link" href="{{ api.byId.lookupEnrichment.url }}">API reference</a> lists every field and error.</p>
 			</div>
 			<dl class="fields">
 				<div class="fields__head">
 					<dt class="label">Field</dt>
 					<dd class="label">Description</dd>
 				</div>
-				<div class="fields__row"><dt class="fields__key">phone_number</dt><dd class="fields__desc">The submitted phone number.</dd></div>
-				<div class="fields__row"><dt class="fields__key">caller_name.value</dt><dd class="fields__desc">Available caller ID name.</dd></div>
-				<div class="fields__row"><dt class="fields__key">caller_name.available</dt><dd class="fields__desc">Whether a caller ID name was returned.</dd></div>
+				<div class="fields__row"><dt class="fields__key">phoneNumber</dt><dd class="fields__desc">The submitted number, in E.164 form.</dd></div>
+				<div class="fields__row"><dt class="fields__key">numberType</dt><dd class="fields__desc">The class of the number, such as mobile or fixed line.</dd></div>
+				<div class="fields__row"><dt class="fields__key">callerName.value</dt><dd class="fields__desc">Available caller ID name.</dd></div>
+				<div class="fields__row"><dt class="fields__key">callerName.available</dt><dd class="fields__desc">Whether a caller ID name is available.</dd></div>
 				<div class="fields__row"><dt class="fields__key">carrier.ocn</dt><dd class="fields__desc">Carrier identifier (Operating Company Number).</dd></div>
 				<div class="fields__row"><dt class="fields__key">routing.lrn</dt><dd class="fields__desc">Location Routing Number.</dd></div>
-				<div class="fields__row"><dt class="fields__key">routing.state</dt><dd class="fields__desc">State associated with the routing data.</dd></div>
+				<div class="fields__row"><dt class="fields__key">routing.state</dt><dd class="fields__desc">State or province of the routing number.</dd></div>
 				<div class="fields__row"><dt class="fields__key">routing.lata</dt><dd class="fields__desc">Local Access and Transport Area.</dd></div>
+				<div class="fields__row"><dt class="fields__key">status</dt><dd class="fields__desc">In each group, how that group was answered.</dd></div>
+				<div class="fields__row"><dt class="fields__key">billing.amountMicros</dt><dd class="fields__desc">What the query cost, in millionths of a dollar.</dd></div>
 			</dl>
 		</div>
 	</div>
@@ -103,25 +106,28 @@ description: "Bring caller-name, carrier, and routing data into your application
 			<li class="step">
 				<span class="step__num">01</span>
 				<h3 class="step__title">Request access</h3>
-				<p class="step__text">Create an account or contact xGO for API credentials.</p>
+				<p class="step__text">Contact xGO to open an account, then create an API key in the dashboard.</p>
 			</li>
 			<li class="step">
 				<span class="step__num">02</span>
-				<h3 class="step__title">Choose a product</h3>
-				<p class="step__text">Select the lookup that matches your use case.</p>
+				<h3 class="step__title">Start in the sandbox</h3>
+				<p class="step__text">A sandbox key returns sample data and is never charged.</p>
 			</li>
 			<li class="step">
 				<span class="step__num">03</span>
 				<h3 class="step__title">Make a request</h3>
-				<p class="step__text">Submit a supported phone number through the API.</p>
+				<p class="step__text">Send a US or Canadian number to the lookup you need.</p>
 			</li>
 			<li class="step">
 				<span class="step__num">04</span>
-				<h3 class="step__title">Use the response</h3>
-				<p class="step__text">Map returned fields into your application.</p>
+				<h3 class="step__title">Go live</h3>
+				<p class="step__text">Switch to a live key and map the fields into your application.</p>
 			</li>
 		</ol>
-		<div class="mt-lg"><a class="btn btn--ink" href="/contact/">Get API Access{{ arrow() }}</a></div>
+		<div class="actions mt-lg">
+			<a class="btn btn--ink" href="/developers/api/#quick-start">Read the Quick Start{{ arrow() }}</a>
+			<a class="btn btn--line" href="/contact/">Get API Access</a>
+		</div>
 	</div>
 </section>
 

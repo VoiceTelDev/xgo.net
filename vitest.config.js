@@ -4,9 +4,9 @@ export default defineConfig({
 	test: {
 		include: ["tests/**/*.test.js"],
 		coverage: {
-			provider: "v8",
+			provider: "istanbul",
 			reporter: ["text", "json-summary", "lcov"],
-			include: ["eleventy.config.js"],
+			include: ["eleventy.config.js", "tools/openapi-reference.mjs"],
 			thresholds: {
 				statements: 100,
 				branches: 100,

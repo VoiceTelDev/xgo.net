@@ -1,0 +1,84 @@
+{#- API reference pieces. Import with: {% from "partials/api-macros.njk" import method, fields, sample, nav %} -#}
+
+{#- The HTTP method as a small badge. -#}
+{%- macro method(name) -%}
+<span class="api-method api-method--{{ name | lower }}">{{ name }}</span>
+{%- endmacro -%}
+
+{#- A table of parameters, headers, or body fields. rows: from the reference data; label: the table's accessible name; where: show each row's location (path, query, header). -#}
+{%- macro fields(rows, label, where) -%}
+<div class="table-card api-fields">
+	<div class="table-card__scroll">
+		<table class="data-table data-table--sans api-fields__table" aria-label="{{ label }}">
+			<thead>
+				<tr>
+					<th scope="col">Name</th>
+					<th scope="col">Description</th>
+				</tr>
+			</thead>
+			<tbody>
+				{%- for row in rows %}
+				<tr>
+					<td class="api-fields__key">
+						<code class="api-fields__name">{{ row.name | escape | replace(".", ".<wbr>") | safe }}</code>
+						<span class="api-fields__type">{{ row.type }}{% if where %} · {{ row.in }}{% endif %}</span>
+						{%- if row.required %}
+						<span class="api-fields__required">Required</span>
+						{%- endif %}
+					</td>
+					<td class="api-fields__desc">
+						{%- if row.description %}
+						<p>{{ row.description | safe }}</p>
+						{%- endif %}
+						{%- if row.values.length %}
+						<p class="api-fields__note">One of {% for value in row.values %}<code>{{ value }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+						{%- endif %}
+						{%- if row.example %}
+						<p class="api-fields__note">Example <code>{{ row.example }}</code></p>
+						{%- endif %}
+					</td>
+				</tr>
+				{%- endfor %}
+			</tbody>
+		</table>
+	</div>
+</div>
+{%- endmacro -%}
+
+{#- A dark code block. name: left of the head; label: right of the head; html: highlighted markup, or text: plain text. -#}
+{%- macro sample(name, label, html, text) -%}
+<div class="code api-sample">
+	<div class="code__head">
+		<p class="code__name">{{ name }}</p>
+		<p class="label code__label">{{ label }}</p>
+	</div>
+	<pre class="code__body api-sample__body">{% if html %}{{ html | safe }}{% else %}{{ text }}{% endif %}</pre>
+</div>
+{%- endmacro -%}
+
+{#- The reference's side navigation. groups: api.groups; current: the open group's slug, or "" on the overview; topics: the overview's own sections, [{ id, label }]. -#}
+{%- macro nav(groups, current, topics) -%}
+<nav class="api-nav" aria-label="API reference">
+	<a class="api-nav__link{% if not current %} api-nav__link--current{% endif %}" href="/developers/api/"{% if not current %} aria-current="page"{% endif %}>Overview</a>
+	{%- if not current %}
+	<ul class="api-nav__list">
+		{%- for topic in topics %}
+		<li><a class="api-nav__item" href="#{{ topic.id }}">{{ topic.label }}</a></li>
+		{%- endfor %}
+	</ul>
+	{%- endif %}
+	{%- for group in groups %}
+	<a class="api-nav__link{% if group.slug == current %} api-nav__link--current{% endif %}" href="{{ group.url }}"{% if group.slug == current %} aria-current="page"{% endif %}>{{ group.name }}</a>
+	{%- if group.slug == current %}
+	<ul class="api-nav__list">
+		{%- for operation in group.operations %}
+		<li><a class="api-nav__item" href="#{{ operation.id }}">{{ operation.summary }}</a></li>
+		{%- endfor %}
+		{%- for event in group.events %}
+		<li><a class="api-nav__item" href="#event-{{ event.id }}">{{ event.summary }}</a></li>
+		{%- endfor %}
+	</ul>
+	{%- endif %}
+	{%- endfor %}
+</nav>
+{%- endmacro -%}
