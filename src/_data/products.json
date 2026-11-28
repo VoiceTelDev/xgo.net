@@ -4,28 +4,32 @@
 		"url": "/products/phone-enrichment/",
 		"code": "caller_name · carrier · routing",
 		"tagline": "More information from every phone number.",
-		"short": "Caller name, carrier, and routing intelligence in one lookup."
+		"short": "Caller name, carrier, and routing intelligence in one lookup.",
+		"price": "0.01"
 	},
 	"cnam": {
 		"name": "Caller Name Lookup",
 		"url": "/products/caller-name-lookup/",
 		"code": "caller_name",
 		"tagline": "Find the name on the caller ID record.",
-		"short": "Available caller ID name."
+		"short": "Available caller ID name.",
+		"price": "0.0087"
 	},
 	"carrier": {
 		"name": "Carrier Lookup",
 		"url": "/products/carrier-lookup/",
 		"code": "carrier · routing",
 		"tagline": "Find the network behind the number.",
-		"short": "Available carrier-related identifiers and routing context."
+		"short": "Available carrier-related identifiers and routing context.",
+		"price": "0.0031"
 	},
 	"lrn": {
 		"name": "LRN Lookup",
 		"url": "/products/lrn-lookup/",
 		"code": "routing.lrn",
 		"tagline": "Get the routing information behind the number.",
-		"short": "LRN and supported routing fields."
+		"short": "LRN and supported routing fields.",
+		"price": "0.0031"
 	},
 	"bulk": {
 		"name": "Bulk Phone Enrichment",

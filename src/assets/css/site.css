@@ -2652,12 +2652,6 @@ select.input {
 	min-width: 0;
 }
 
-.placeholder {
-	font-family: var(--font-mono);
-	color: var(--signal-deep);
-	letter-spacing: -0.02em;
-}
-
 /* Policy sections (security page) */
 
 .policy {
@@ -2891,7 +2885,9 @@ select.input {
 }
 
 .rate__amount {
+	font-family: var(--font-mono);
 	font-size: 26px;
+	letter-spacing: -0.02em;
 }
 
 .rate__unit {

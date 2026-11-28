@@ -43,7 +43,7 @@ tools/lint-html.mjs          html-validate over the built site
 
 Colours, type, spacing, and radii are CSS custom properties at the top of `site.css`; the values come from the xGO brand guide (Ink `#0e1014`, Signal `#ff5a1f`, Paper, Mist, Graphite, Slate, Smoke, Ash). Class names follow BEM (`block__element--modifier`). Reusable pieces include `.section` variants, `.split` (label column + body), `.pair` (two-column rows), `.grid` with `--min`/`--gap`, `.card`, `.panel` + `.trace` (the node-and-rail demo), `.dash-card` (anything in development), `.chip`, `.btn` variants, `.faq`, `.returns`, `.steps`, `.table-card` + `.data-table`, `.form` + `.input`, and `.cta-card`.
 
-Status language is deliberate: GhostVerify is always "Coming soon" or "In development", responses and example data are labelled "Illustrative", and rates on `/pricing/` are `[RATE]` placeholders until real prices are approved.
+Status language is deliberate: GhostVerify is always "Coming soon" or "In development", and responses and example data are labelled "Illustrative". Rates on `/pricing/` come from the `price` field of each product in `src/_data/products.json`; they must match the prices set in the portal's admin settings, so change both together.
 
 ## Forms
 
@@ -67,7 +67,7 @@ XGO_STAGING=1 npm run build && npx serve _site   # or any static server
 
 - [ ] Delete `XGO_STAGING=1` from the build step in `.github/workflows/deploy.yml` so the real homepage is served at `/`, pages become indexable, and the sitemap is published.
 
-- [ ] Replace `[RATE]` placeholders on `/pricing/` with approved prices (or keep the page unlinked until then).
+- [x] Approved per-lookup prices are on `/pricing/` (set 2026-11-24 in `src/_data/products.json`). Confirm the portal's admin settings carry the same four prices before launch.
 - [ ] Have counsel review `/terms/` and `/privacy/`, then remove the draft notice (`partials/legal-notice.njk` include) and the `noindex: true` front matter on both pages.
 - [ ] Connect the two forms (see above).
 - [ ] Confirm the social preview image (`assets/img/og-default.jpg`) and page descriptions.
