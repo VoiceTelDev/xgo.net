@@ -196,6 +196,18 @@ describe("site build", () => {
 		expect(text).toContain('"reason": "combined_answered"');
 	});
 
+	it("shows every event on the Webhooks page with a type of its own", async () => {
+		const pages = await build();
+		const webhooks = pages.find((p) => p.url === "/developers/api/webhooks/").content;
+		const events = webhooks.match(/<article id="event-/g) ?? [];
+		const types = [
+			...webhooks.matchAll(/--event">Event<\/span><code class="api-entry__path">([^<]+)</g),
+		].map((match) => match[1]);
+
+		expect(events.length).toBeGreaterThan(0);
+		expect(new Set(types).size, types.join(", ")).toBe(events.length);
+	});
+
 	it("stages the site behind the coming-soon page when XGO_STAGING=1", async () => {
 		process.env.XGO_STAGING = "1";
 		try {
