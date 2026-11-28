@@ -41,9 +41,9 @@ description: "Combine available caller-name, carrier, and routing information in
 							<p class="label label--signal trace__note">Added by <span class="brand">xGO</span></p>
 						</div>
 						{%- set rows = [
-							["Caller ID name", "caller_name.value", "EXAMPLE BUSINESS"],
+							["Caller ID name", "callerName.value", "EXAMPLE BUSINESS"],
 							["Carrier", "carrier.ocn", "9101"],
-							["Location Routing Number", "routing.lrn", "12125550000"],
+							["Location Routing Number", "routing.lrn", "2125550000"],
 							["Routing context", "routing.state · routing.lata", "NY · 132"]
 						] %}
 						{%- for row in rows %}
@@ -80,7 +80,7 @@ description: "Combine available caller-name, carrier, and routing information in
 		</div>
 		<div class="grid cases grid--280">
 			<div class="case">
-				<p class="card__code">{{ dot() }}caller_name</p>
+				<p class="card__code">{{ dot() }}callerName</p>
 				<h3 class="case__title">Caller-name information</h3>
 				<p class="text-sm">Retrieve the available caller ID name associated with a number.</p>
 			</div>
@@ -164,7 +164,7 @@ description: "Combine available caller-name, carrier, and routing information in
 			<h2 id="get-title" class="h2">What does Phone Enrichment return?</h2>
 			<p class="text-md mt-md">Depending on data availability, supported results may include:</p>
 			<ul class="returns">
-				<li class="returns__item returns__item--split"><span class="returns__name">{{ dot("dot--9") }}Caller ID name</span><span class="returns__code">caller_name</span></li>
+				<li class="returns__item returns__item--split"><span class="returns__name">{{ dot("dot--9") }}Caller ID name</span><span class="returns__code">callerName</span></li>
 				<li class="returns__item returns__item--split"><span class="returns__name">{{ dot("dot--9") }}Carrier-related information</span><span class="returns__code">carrier</span></li>
 				<li class="returns__item returns__item--split"><span class="returns__name">{{ dot("dot--9") }}Location Routing Number</span><span class="returns__code">routing.lrn</span></li>
 				<li class="returns__item returns__item--split"><span class="returns__name">{{ dot("dot--9") }}Routing and portability-related context</span><span class="returns__code">routing</span></li>

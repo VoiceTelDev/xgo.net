@@ -1,0 +1,220 @@
+---
+layout: layouts/base.njk
+title: "API reference"
+description: "Reference for the xGO API: authentication, phone number formats, billing, errors, rate limits, and every operation with its parameters, response fields, and a working example."
+---
+{%- from "partials/api-macros.njk" import method, fields, sample, nav %}
+{%- set enrichment = api.byId.lookupEnrichment %}
+{%- set topics = [
+	{ id: "quick-start", label: "Quick start" },
+	{ id: "authentication", label: "Authentication" },
+	{ id: "phone-numbers", label: "Phone numbers" },
+	{ id: "answers", label: "Answers" },
+	{ id: "billing", label: "Billing" },
+	{ id: "errors", label: "Errors" },
+	{ id: "rate-limits", label: "Rate limits" },
+	{ id: "lists", label: "Lists and repeats" },
+	{ id: "operations", label: "All operations" }
+] %}
+
+<section class="page-hero page-hero--crumbs page-hero--short" aria-labelledby="page-title">
+	<div class="wrap">
+		{%- set crumbs = [{ label: "Developers", href: "/developers/" }] %}
+		{%- set crumbCurrent = "API reference" %}
+		{%- include "partials/crumbs.njk" %}
+		<div class="api-head">
+			<p class="label label--ink">API reference</p>
+			<h1 id="page-title" class="h1">{{ api.title }}</h1>
+			<p class="text measure-lg">Caller name, carrier, and routing data for US and Canadian phone numbers, over HTTPS with JSON requests and responses.</p>
+			<dl class="api-facts">
+				<div class="api-facts__item">
+					<dt class="label">Base URL</dt>
+					<dd class="api-facts__value">{{ api.server }}</dd>
+				</div>
+				<div class="api-facts__item">
+					<dt class="label">Version</dt>
+					<dd class="api-facts__value">{{ api.version }}</dd>
+				</div>
+				<div class="api-facts__item">
+					<dt class="label">OpenAPI 3.1</dt>
+					<dd class="api-facts__value"><a class="api-link" href="{{ api.specUrl }}">openapi.yaml</a></dd>
+				</div>
+			</dl>
+		</div>
+	</div>
+</section>
+
+<section class="section section--line section--tight" aria-label="API overview">
+	<div class="wrap api-layout">
+		{{ nav(api.groups, "", topics) }}
+		<div class="api-main">
+			<section id="quick-start" class="api-entry" aria-labelledby="quick-start-title">
+				<div class="api-entry__doc">
+					<h2 id="quick-start-title" class="h3 api-entry__title">Quick start</h2>
+					<ol class="api-steps">
+						<li class="text-sm"><a class="api-link" href="/contact/">Request access</a>. xGO opens your account and gives you its account ID, which starts with <code>AC</code>.</li>
+						<li class="text-sm">Create an API key in the <a class="api-link" href="https://portal.xgo.net">xGO dashboard</a>. The secret is shown once, so store it when you create the key.</li>
+						<li class="text-sm">Put both in your shell, then send a number. The key is the key ID, a dot, and the secret.</li>
+					</ol>
+					<p class="text-sm">Start with a sandbox key. It returns sample data and is never charged, so you can build the integration before you spend anything. Switch to a live key when you are ready for real answers.</p>
+					<p class="text-sm">Before the first live lookup, an owner of the account verifies the account's mobile number in the dashboard.</p>
+				</div>
+				<div class="api-entry__code">
+					{{ sample("Set up", "shell", "", 'export XGO_ACCOUNT_ID="AC00000000000000000000000000000001"\nexport XGO_API_KEY="your-key-id.your-secret"') }}
+					{{ sample("Request", "curl", "", enrichment.curl) }}
+					{{ sample("Response", enrichment.success.status ~ " · " ~ enrichment.success.contentType, enrichment.success.sample.html, "") }}
+				</div>
+			</section>
+
+			<section id="authentication" class="api-entry api-entry--wide" aria-labelledby="authentication-title">
+				<div class="api-entry__doc">
+					<h2 id="authentication-title" class="h3 api-entry__title">Authentication</h2>
+					<p class="text-sm">Send the API key as a Bearer token on every request: <code>Authorization: Bearer KEY_ID.SECRET</code>. The API answers over HTTPS only.</p>
+					<p class="text-sm">The account ID goes in the path. A key works on its own account and on the accounts below it. An account outside the key's reach and an account that does not exist get the same <code>403</code>.</p>
+					<p class="text-sm">A live key's ID starts with <code>XK</code> and a sandbox key's with <code>XS</code>. A sandbox key returns sample data, is never charged, and cannot manage the account or send verification codes.</p>
+					<h3 class="label api-entry__heading">Permissions</h3>
+					<p class="api-entry__note">A key holds one or more permissions and can do nothing outside them.</p>
+					<div class="table-card api-fields">
+						<div class="table-card__scroll">
+							<table class="data-table data-table--sans api-fields__table" aria-label="Permissions">
+								<thead>
+									<tr>
+										<th scope="col">Permission</th>
+										<th scope="col">Operations it allows</th>
+									</tr>
+								</thead>
+								<tbody>
+									{%- for permission in api.permissions %}
+									<tr>
+										<td class="api-fields__key"><code class="api-fields__name">{{ permission.name }}</code></td>
+										<td class="api-fields__desc">
+											{%- if permission.operations.length %}
+											<p>{% for operation in permission.operations %}<a class="api-link" href="{{ operation.url }}">{{ operation.summary }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+											{%- else %}
+											<p>Not used by an API operation.</p>
+											{%- endif %}
+										</td>
+									</tr>
+									{%- endfor %}
+								</tbody>
+							</table>
+						</div>
+					</div>
+				</div>
+			</section>
+
+			<section id="phone-numbers" class="api-entry api-entry--wide" aria-labelledby="phone-numbers-title">
+				<div class="api-entry__doc">
+					<h2 id="phone-numbers-title" class="h3 api-entry__title">Phone numbers</h2>
+					<p class="text-sm">Lookups cover US and Canadian numbers. Send the number in any common format: parentheses, dashes, dots, spaces, and a leading <code>1</code>, <code>+1</code>, or <code>011</code> are all accepted. The response returns it in E.164 form, such as <code>+12125550123</code>.</p>
+					<p class="text-sm">A number always travels in the request body and never in a URL, so lookups are <code>POST</code> requests. An extension is dropped and letters are converted to digits, and the response says so with <code>extensionStripped</code> or <code>vanityConverted</code>.</p>
+				</div>
+			</section>
+
+			<section id="answers" class="api-entry api-entry--wide" aria-labelledby="answers-title">
+				<div class="api-entry__doc">
+					<h2 id="answers-title" class="h3 api-entry__title">Answers</h2>
+					<p class="text-sm">A lookup answers in groups: <code>callerName</code>, <code>carrier</code>, and <code>routing</code>. A single lookup returns its one group and Phone Enrichment returns all three. Each group carries a <code>status</code>, and its data only when the status is <code>ok</code>.</p>
+					<dl class="api-errors">
+						{%- for status in api.statuses %}
+						<div class="api-errors__row api-errors__row--wide">
+							<dt class="api-errors__status">{{ status.code }}</dt>
+							<dd class="api-errors__text">{{ status.text }}</dd>
+						</div>
+						{%- endfor %}
+					</dl>
+					<p class="text-sm">Each group also names its <code>source</code>. A caller name can come from a stored answer, in which case <code>cacheAgeSeconds</code> says how old it is. Carrier and routing change when a number ports, so they are fetched fresh on every query.</p>
+				</div>
+			</section>
+
+			<section id="billing" class="api-entry api-entry--wide" aria-labelledby="billing-title">
+				<div class="api-entry__doc">
+					<h2 id="billing-title" class="h3 api-entry__title">Billing</h2>
+					<p class="text-sm">Each query is charged on its own, whatever its answer holds. A repeated number is a new query. Every lookup response carries a <code>billing</code> member that says whether this query was charged, how much, and why.</p>
+					<p class="text-sm"><code>amountMicros</code> is the charge in millionths of a dollar, so <code>{{ api.samplePrice.micros }}</code> is ${{ api.samplePrice.dollars }}. A lookup that ends in an error response is not charged. Prices are on the <a class="api-link" href="/pricing/">pricing page</a>.</p>
+					<div class="table-card api-fields">
+						<div class="table-card__scroll">
+							<table class="data-table data-table--sans api-fields__table" aria-label="Billing reasons">
+								<thead>
+									<tr>
+										<th scope="col">Reason</th>
+										<th scope="col">Charged</th>
+										<th scope="col">Meaning</th>
+									</tr>
+								</thead>
+								<tbody>
+									{%- for reason in api.reasons %}
+									<tr>
+										<td class="api-fields__key"><code class="api-fields__name">{{ reason.code }}</code></td>
+										<td class="api-fields__flag">{{ reason.billed }}</td>
+										<td class="api-fields__desc"><p>{{ reason.text }}</p></td>
+									</tr>
+									{%- endfor %}
+								</tbody>
+							</table>
+						</div>
+					</div>
+				</div>
+			</section>
+
+			<section id="errors" class="api-entry" aria-labelledby="errors-title">
+				<div class="api-entry__doc">
+					<h2 id="errors-title" class="h3 api-entry__title">Errors</h2>
+					<p class="text-sm">Every error is a problem document, sent as <code>application/problem+json</code>. Branch on <code>code</code>, which is stable, and not on <code>title</code>. Each operation lists the errors it can return and when.</p>
+					{{ fields(api.problemFields, "Error fields") }}
+					<h3 class="label api-entry__heading">Codes</h3>
+					<ul class="api-codes">
+						{%- for code in api.errorCodes %}
+						<li><code>{{ code }}</code></li>
+						{%- endfor %}
+					</ul>
+				</div>
+				<div class="api-entry__code">
+					{{ sample("Error", "401 · application/problem+json", api.errorSample, "") }}
+				</div>
+			</section>
+
+			<section id="rate-limits" class="api-entry api-entry--wide" aria-labelledby="rate-limits-title">
+				<div class="api-entry__doc">
+					<h2 id="rate-limits-title" class="h3 api-entry__title">Rate limits</h2>
+					<p class="text-sm">Requests are limited per client network, per API key, and per account. A request over the limit gets a <code>429</code> with the code <code>rate_limited</code> and is not charged. Wait the number of seconds in <code>Retry-After</code>, then send it again.</p>
+					<dl class="api-errors">
+						{%- for header in api.rateLimitHeaders %}
+						<div class="api-errors__row api-errors__row--wide">
+							<dt class="api-errors__status">{{ header.name }}</dt>
+							<dd class="api-errors__text">{{ header.description | safe }}</dd>
+						</div>
+						{%- endfor %}
+					</dl>
+					<p class="text-sm">Every response also carries a <code>Request-Id</code> header, repeated as <code>requestId</code> in the body. Quote it when you contact support.</p>
+				</div>
+			</section>
+
+			<section id="lists" class="api-entry api-entry--wide" aria-labelledby="lists-title">
+				<div class="api-entry__doc">
+					<h2 id="lists-title" class="h3 api-entry__title">Lists and repeats</h2>
+					<p class="text-sm">A list returns up to <code>limit</code> items, 50 by default and 200 at most. When more remain, the response carries <code>nextAfter</code>. Pass it as <code>after</code> to get the next page. It is <code>null</code> on the last page.</p>
+					<p class="text-sm">Starting a job and uploading a file accept an <code>Idempotency-Key</code> header. A repeat with the same key returns the job the first request made, and the same key with a different request gets a <code>409</code>.</p>
+				</div>
+			</section>
+
+			<section id="operations" class="api-entry api-entry--full" aria-labelledby="operations-title">
+				<div class="api-entry__doc">
+					<h2 id="operations-title" class="h3 api-entry__title">All operations</h2>
+					<p class="text-sm">{{ api.operationCount }} operations in {{ api.groups.length }} groups.</p>
+					{%- for group in api.groups %}
+					<h3 class="label api-entry__heading"><a class="api-link" href="{{ group.url }}">{{ group.name }}</a></h3>
+					<ul class="api-index">
+						{%- for operation in group.operations %}
+						<li class="api-index__row">
+							<span class="api-index__route">{{ method(operation.method) }}<code class="api-index__path">{{ operation.path }}</code></span>
+							<a class="api-link" href="{{ operation.url }}">{{ operation.summary }}</a>
+						</li>
+						{%- endfor %}
+					</ul>
+					{%- endfor %}
+				</div>
+			</section>
+		</div>
+	</div>
+</section>

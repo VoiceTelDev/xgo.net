@@ -1,0 +1,4134 @@
+openapi: 3.1.0
+info:
+  title: xGO API
+  version: 0.1.0
+  description: |
+    Phone-intelligence API contract. This revision describes the implemented
+    operational, lookup, account management, job, webhook, and verification
+    endpoints; billing operations are added here before their handlers exist.
+
+    The API is served only over HTTPS. The plain-HTTP port answers ACME
+    certificate challenges and refuses every other request with a 400
+    `https_required` problem; it never redirects.
+
+    Every response carries a server-generated `Request-Id` header. Every error
+    is an RFC 9457 problem document with a machine-readable `code`.
+
+    Phone numbers are never placed in a URL, because URLs are logged by
+    intermediaries: lookups are POST with the number in the body.
+  contact:
+    name: xGO
+    url: https://xgo.net/contact/
+servers:
+  - url: https://api.xgo.net
+    description: Production HTTPS origin.
+tags:
+  - name: Health
+    description: Process liveness and aggregate readiness, for load balancers and monitoring.
+  - name: Lookups
+    description: |
+      One phone number at a time. A query is billed per query regardless of what
+      the answer contains; the response's billing member says whether this one
+      was billed and why.
+  - name: Accounts
+    description: |
+      An account and its direct children. A key can manage its own account's
+      children and everything below them, never anything above or beside it.
+      Unlike the lookup routes, these work on a paused or closed account, so that
+      a paused account can be resumed and its keys revoked. Each operation names
+      the permission it needs in x-required-permission. A sandbox key can manage
+      nothing. A change on one node can take about 100 ms to be readable on
+      another.
+  - name: API keys
+    description: |
+      The keys on an account. A secret is shown once, when its key is created. Only
+      a key's creator's own permissions can be given to it. Each operation names
+      the permission it needs in x-required-permission.
+  - name: Jobs
+    description: |
+      Many numbers at once, in the background. A job's numbers are kept only until it
+      ends, and its results only for a while after. Billing is per query, as with
+      lookups, and settles per chunk of 500. A sandbox key reaches the fake provider, is
+      never billed, and sees only sandbox jobs. A change on one node can take about
+      100 ms to be readable on another.
+  - name: Webhooks
+    description: |
+      Signed events about jobs: job.completed, job.failed, job.paused, and job.expired. Each is an
+      HTTPS POST with a summary and no phone numbers, retried with backoff until the
+      receiver answers 2xx or the operator's limit passes. Delivery is at least once, so
+      use X-Xgo-Event-Id to spot a repeat. X-Xgo-Signature is an HMAC-SHA256 signature, in
+      base64, over the SHA-256 of the event ID, X-Xgo-Timestamp, and the body, each of
+      the first two followed by a zero byte, keyed with the account's own webhook secret
+      (created or rotated at POST .../webhook/secret). Reject an old timestamp.
+  - name: Verifications
+    description: |
+      One-time codes texted to a US or Canadian mobile number, so your own users
+      can prove they hold it. A code is six digits, lasts a few minutes, and
+      allows a few wrong tries; the operator sets each. Only the registered
+      message is sent, never free text. An owner turns the product on for the
+      account in the dashboard, after verifying the account's own mobile number
+      and completing a payment. Each code is charged when it is submitted,
+      whether the carrier accepts it or rejects it, and only from paid funds,
+      never from free trial credit. A sandbox key can neither send nor check
+      codes. Codes are not sent over MCP.
+paths:
+  /healthz:
+    get:
+      operationId: getLiveness
+      summary: Check process liveness
+      description: |
+        Returns ok while the process serves HTTPS. Dependencies are not
+        checked. Public, rate limited per client network, and accepts no
+        query string or body.
+      tags: [Health]
+      security: []
+      responses:
+        '200':
+          $ref: '#/components/responses/Healthy'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /readyz:
+    get:
+      operationId: getReadiness
+      summary: Check service readiness
+      description: |
+        Returns ok when every configured dependency check passes, otherwise a
+        503 problem without dependency details. Public, rate limited per
+        client network together with /healthz, and accepts no query string or
+        body.
+      tags: [Health]
+      security: []
+      responses:
+        '200':
+          $ref: '#/components/responses/Healthy'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/NotReady'
+  /v1/accounts/{account_id}/lookups/caller-name:
+    post:
+      operationId: lookupCallerName
+      summary: Look up a caller name
+      description: |
+        The CNAM caller name for a US or Canadian number.
+      tags: [Lookups]
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      requestBody:
+        $ref: '#/components/requestBodies/Lookup'
+      responses:
+        '200':
+          description: The caller name query was answered.
+          headers:
+            Request-Id:
+              $ref: '#/components/headers/RequestId'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CallerNameLookup'
+        '400':
+          $ref: '#/components/responses/InvalidLookup'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/InsufficientBalance'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/LookupUnavailable'
+  /v1/accounts/{account_id}/lookups/carrier:
+    post:
+      operationId: lookupCarrier
+      summary: Look up a carrier
+      description: |
+        The operating company number of the carrier serving a US or Canadian number.
+      tags: [Lookups]
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      requestBody:
+        $ref: '#/components/requestBodies/Lookup'
+      responses:
+        '200':
+          description: The carrier query was answered.
+          headers:
+            Request-Id:
+              $ref: '#/components/headers/RequestId'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarrierLookup'
+        '400':
+          $ref: '#/components/responses/InvalidLookup'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/InsufficientBalance'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/LookupUnavailable'
+  /v1/accounts/{account_id}/lookups/lrn:
+    post:
+      operationId: lookupLrn
+      summary: Look up routing
+      description: |
+        The location routing number, state, and LATA of a US or Canadian number. Never served from a cache, because an LRN changes when a number ports.
+      tags: [Lookups]
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      requestBody:
+        $ref: '#/components/requestBodies/Lookup'
+      responses:
+        '200':
+          description: The routing query was answered.
+          headers:
+            Request-Id:
+              $ref: '#/components/headers/RequestId'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LrnLookup'
+        '400':
+          $ref: '#/components/responses/InvalidLookup'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/InsufficientBalance'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/LookupUnavailable'
+  /v1/accounts/{account_id}/lookups/enrichment:
+    post:
+      operationId: lookupEnrichment
+      summary: Look up everything about a number
+      description: |
+        Caller name, carrier, and routing in one query. A group that could not be answered is marked in the response and is not billed.
+      tags: [Lookups]
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      requestBody:
+        $ref: '#/components/requestBodies/Lookup'
+      responses:
+        '200':
+          description: The combined query was answered.
+          headers:
+            Request-Id:
+              $ref: '#/components/headers/RequestId'
+            RateLimit-Limit:
+              $ref: '#/components/headers/RateLimitLimit'
+            RateLimit-Remaining:
+              $ref: '#/components/headers/RateLimitRemaining'
+            RateLimit-Reset:
+              $ref: '#/components/headers/RateLimitReset'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrichmentLookup'
+        '400':
+          $ref: '#/components/responses/InvalidLookup'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/InsufficientBalance'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/LookupUnavailable'
+  /v1/accounts/{account_id}:
+    get:
+      operationId: getAccount
+      summary: Get an account
+      description: The account's own state and its place in the tree. It does not include the balance.
+      tags: [Accounts]
+      x-required-permission: account:read
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      responses:
+        '200':
+          $ref: '#/components/responses/AccountFound'
+        '400':
+          $ref: '#/components/responses/InvalidManagementRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ManagementForbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ManagementUnavailable'
+    patch:
+      operationId: updateAccount
+      summary: Set an account's spend cap
+      description: |
+        Sets the most this account and everything under it may spend in a calendar month,
+        UTC. A query is refused with spend_cap_reached once the account, or any account
+        above it, has reached its cap. Spend lags by a few seconds, so an account can
+        briefly overspend. A cap is set from above, so a key can set it only on an account
+        below its own, unless its own is at the top of the tree.
+      tags: [Accounts]
+      x-required-permission: billing:manage
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      requestBody:
+        $ref: '#/components/requestBodies/UpdateAccount'
+      responses:
+        '200':
+          $ref: '#/components/responses/AccountFound'
+        '400':
+          $ref: '#/components/responses/InvalidManagementRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ManagementForbidden'
+        '409':
+          $ref: '#/components/responses/ManagementConflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ManagementUnavailable'
+  /v1/accounts/{account_id}/pause:
+    post:
+      operationId: pauseAccount
+      summary: Pause a subaccount
+      description: |
+        Refuses every key on the account and on everything below it, without
+        changing any of them, until it is resumed. A key cannot pause its own
+        account, which would lock it out.
+      tags: [Accounts]
+      x-required-permission: subaccounts:manage
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      responses:
+        '204':
+          $ref: '#/components/responses/Done'
+        '400':
+          $ref: '#/components/responses/InvalidManagementRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ManagementForbidden'
+        '409':
+          $ref: '#/components/responses/ManagementConflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ManagementUnavailable'
+  /v1/accounts/{account_id}/resume:
+    post:
+      operationId: resumeAccount
+      summary: Resume a subaccount
+      description: Reverses a pause. The account is usable again only if every account above it is active too.
+      tags: [Accounts]
+      x-required-permission: subaccounts:manage
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      responses:
+        '204':
+          $ref: '#/components/responses/Done'
+        '400':
+          $ref: '#/components/responses/InvalidManagementRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ManagementForbidden'
+        '409':
+          $ref: '#/components/responses/ManagementConflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ManagementUnavailable'
+  /v1/accounts/{account_id}/close:
+    post:
+      operationId: closeAccount
+      summary: Close a subaccount
+      description: |
+        Closes the account for good. Every account below it must already be closed,
+        so accounts close from the leaves up. A key cannot close its own account.
+      tags: [Accounts]
+      x-required-permission: subaccounts:manage
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      responses:
+        '204':
+          $ref: '#/components/responses/Done'
+        '400':
+          $ref: '#/components/responses/InvalidManagementRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ManagementForbidden'
+        '409':
+          $ref: '#/components/responses/ManagementConflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ManagementUnavailable'
+  /v1/accounts/{account_id}/subaccounts:
+    get:
+      operationId: listSubaccounts
+      summary: List an account's direct children
+      description: The children of this account in ID order, closed ones included.
+      tags: [Accounts]
+      x-required-permission: account:read
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/PageLimit'
+        - $ref: '#/components/parameters/AfterAccount'
+      responses:
+        '200':
+          $ref: '#/components/responses/AccountsFound'
+        '400':
+          $ref: '#/components/responses/InvalidManagementRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ManagementForbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ManagementUnavailable'
+    post:
+      operationId: createSubaccount
+      summary: Create a direct child
+      description: |
+        Creates an active child of this account. It shares the balance held at the
+        top of the tree. Takes no body. The tree can be 8 levels deep below its root.
+      tags: [Accounts]
+      x-required-permission: subaccounts:manage
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      responses:
+        '201':
+          $ref: '#/components/responses/AccountCreated'
+        '400':
+          $ref: '#/components/responses/InvalidManagementRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ManagementForbidden'
+        '409':
+          $ref: '#/components/responses/ManagementConflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ManagementUnavailable'
+  /v1/accounts/{account_id}/api-keys:
+    get:
+      operationId: listApiKeys
+      summary: List an account's keys
+      description: The keys on this account in ID order. A revoked key no longer exists, so it is not listed. Secrets are never shown.
+      tags: [API keys]
+      x-required-permission: keys:manage
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/PageLimit'
+        - $ref: '#/components/parameters/AfterKey'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiKeysFound'
+        '400':
+          $ref: '#/components/responses/InvalidManagementRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ManagementForbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ManagementUnavailable'
+    post:
+      operationId: createApiKey
+      summary: Create a key
+      description: |
+        Creates a key and returns its secret, the only time the secret is available.
+        The number of keys on an account is not limited, but how fast they can be
+        created is.
+      tags: [API keys]
+      x-required-permission: keys:manage
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      requestBody:
+        $ref: '#/components/requestBodies/CreateApiKey'
+      responses:
+        '201':
+          $ref: '#/components/responses/ApiKeyCreated'
+        '400':
+          $ref: '#/components/responses/InvalidManagementRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CreateApiKeyForbidden'
+        '409':
+          $ref: '#/components/responses/ManagementConflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ManagementUnavailable'
+  /v1/accounts/{account_id}/api-keys/pause-all:
+    post:
+      operationId: pauseAllApiKeys
+      summary: Pause every key on an account
+      description: |
+        The emergency stop for one account's keys, including the key making this
+        request when it belongs to that account. Each key is resumed on its own.
+        Pausing the account instead also reaches the accounts below it.
+      tags: [API keys]
+      x-required-permission: keys:manage
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      responses:
+        '204':
+          $ref: '#/components/responses/Done'
+        '400':
+          $ref: '#/components/responses/InvalidManagementRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ManagementForbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ManagementUnavailable'
+  /v1/accounts/{account_id}/api-keys/{key_id}:
+    get:
+      operationId: getApiKey
+      summary: Get a key
+      description: One key on this account. The secret is never shown.
+      tags: [API keys]
+      x-required-permission: keys:manage
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/KeyId'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiKeyFound'
+        '400':
+          $ref: '#/components/responses/InvalidManagementRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ManagementForbidden'
+        '404':
+          $ref: '#/components/responses/KeyNotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ManagementUnavailable'
+    patch:
+      operationId: updateApiKey
+      summary: Change a key
+      description: |
+        Changes only the members sent. The new permissions must fit in what the key making
+        the change holds, and so must the key's current ones, so a weaker key cannot
+        loosen the limits on a stronger one. An expired key cannot be changed, because it
+        behaves as revoked.
+      tags: [API keys]
+      x-required-permission: keys:manage
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/KeyId'
+      requestBody:
+        $ref: '#/components/requestBodies/UpdateApiKey'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiKeyFound'
+        '400':
+          $ref: '#/components/responses/InvalidManagementRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CreateApiKeyForbidden'
+        '404':
+          $ref: '#/components/responses/KeyNotFound'
+        '409':
+          $ref: '#/components/responses/ManagementConflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ManagementUnavailable'
+    delete:
+      operationId: revokeApiKey
+      summary: Revoke a key
+      description: |
+        Deletes the key and its secret for good. It cannot be restored, and it is
+        afterwards indistinguishable from a key that never existed.
+      tags: [API keys]
+      x-required-permission: keys:manage
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/KeyId'
+      responses:
+        '204':
+          $ref: '#/components/responses/Done'
+        '400':
+          $ref: '#/components/responses/InvalidManagementRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ManagementForbidden'
+        '404':
+          $ref: '#/components/responses/KeyNotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ManagementUnavailable'
+  /v1/accounts/{account_id}/api-keys/{key_id}/pause:
+    post:
+      operationId: pauseApiKey
+      summary: Pause a key
+      description: Refuses the key until it is resumed. All its settings are kept.
+      tags: [API keys]
+      x-required-permission: keys:manage
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/KeyId'
+      responses:
+        '204':
+          $ref: '#/components/responses/Done'
+        '400':
+          $ref: '#/components/responses/InvalidManagementRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ManagementForbidden'
+        '404':
+          $ref: '#/components/responses/KeyNotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ManagementUnavailable'
+  /v1/accounts/{account_id}/api-keys/{key_id}/resume:
+    post:
+      operationId: resumeApiKey
+      summary: Resume a key
+      description: Reverses a pause. An expired key stays expired.
+      tags: [API keys]
+      x-required-permission: keys:manage
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/KeyId'
+      responses:
+        '204':
+          $ref: '#/components/responses/Done'
+        '400':
+          $ref: '#/components/responses/InvalidManagementRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ManagementForbidden'
+        '404':
+          $ref: '#/components/responses/KeyNotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ManagementUnavailable'
+  /v1/accounts/{account_id}/jobs:
+    post:
+      operationId: createJob
+      summary: Start a job
+      description: Accepts a list of numbers and looks them up in the background. Each query is billed when its chunk finishes. The job pauses if the balance runs out or a spend cap is reached, and can be resumed. Send an Idempotency-Key to make the request safe to repeat. A paused or closed account cannot start one.
+      tags: [Jobs]
+      x-required-permission: jobs
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        $ref: '#/components/requestBodies/CreateJob'
+      responses:
+        '202':
+          $ref: '#/components/responses/JobAccepted'
+        '400':
+          $ref: '#/components/responses/InvalidLookup'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ManagementForbidden'
+        '409':
+          $ref: '#/components/responses/JobConflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ManagementUnavailable'
+    get:
+      operationId: listJobs
+      summary: List jobs
+      description: An account's jobs, in ID order. A sandbox key sees only sandbox jobs, and a live key only live ones.
+      tags: [Jobs]
+      x-required-permission: jobs
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/PageLimit'
+        - $ref: '#/components/parameters/AfterJob'
+      responses:
+        '200':
+          $ref: '#/components/responses/JobsFound'
+        '400':
+          $ref: '#/components/responses/InvalidManagementRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ManagementForbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ManagementUnavailable'
+  /v1/accounts/{account_id}/uploads:
+    post:
+      operationId: uploadJob
+      summary: Upload a CSV or XLSX file to look up
+      description: |
+        Uploads a CSV or XLSX file, parses it, and returns a job in preview
+        state. The response lists how many rows are valid, invalid, and
+        duplicates, and the exact cost in micros if the job is confirmed. A
+        header row is recognised when no field holds a digit. Confirm the job
+        with `POST /v1/accounts/{account_id}/uploads/{job_id}/confirm` to start
+        it. Send an Idempotency-Key to make the request safe to repeat. A
+        paused or closed account cannot upload one.
+      tags: [Jobs]
+      x-required-permission: bulk
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/UploadProduct'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        $ref: '#/components/requestBodies/UploadCSV'
+      responses:
+        '202':
+          $ref: '#/components/responses/UploadAccepted'
+        '400':
+          $ref: '#/components/responses/InvalidLookup'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ManagementForbidden'
+        '409':
+          $ref: '#/components/responses/JobConflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ManagementUnavailable'
+  /v1/accounts/{account_id}/jobs/{job_id}:
+    get:
+      operationId: getJob
+      summary: Get a job
+      description: Where a job is and what it has cost so far. A job on another account gets a 404, as does a live job asked for with a sandbox key.
+      tags: [Jobs]
+      x-required-permission: jobs
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/JobId'
+      responses:
+        '200':
+          $ref: '#/components/responses/JobFound'
+        '400':
+          $ref: '#/components/responses/InvalidManagementRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ManagementForbidden'
+        '404':
+          $ref: '#/components/responses/JobNotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ManagementUnavailable'
+  /v1/accounts/{account_id}/jobs/{job_id}/resume:
+    post:
+      operationId: resumeJob
+      summary: Resume a paused job
+      description: Puts a paused job back in line. If what paused it still holds, it pauses again.
+      tags: [Jobs]
+      x-required-permission: jobs
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/JobId'
+      responses:
+        '204':
+          $ref: '#/components/responses/Done'
+        '400':
+          $ref: '#/components/responses/InvalidManagementRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ManagementForbidden'
+        '404':
+          $ref: '#/components/responses/JobNotFound'
+        '409':
+          $ref: '#/components/responses/JobNotPaused'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ManagementUnavailable'
+  /v1/accounts/{account_id}/uploads/{job_id}:
+    get:
+      operationId: getUpload
+      summary: Get an upload's preview or progress
+      description: The upload's valid, invalid, and duplicate counts and, while it is in preview, the exact cost in micros if it is confirmed. An async job is not an upload and gets a 404.
+      tags: [Jobs]
+      x-required-permission: bulk
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/JobId'
+      responses:
+        '200':
+          $ref: '#/components/responses/JobFound'
+        '400':
+          $ref: '#/components/responses/InvalidManagementRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ManagementForbidden'
+        '404':
+          $ref: '#/components/responses/JobNotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ManagementUnavailable'
+  /v1/accounts/{account_id}/uploads/{job_id}/confirm:
+    post:
+      operationId: confirmJob
+      summary: Confirm a previewed bulk job
+      description: Starts a bulk job that was uploaded and is still in preview state. A job that is not in preview state is finished for this purpose.
+      tags: [Jobs]
+      x-required-permission: bulk
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/JobId'
+      responses:
+        '204':
+          $ref: '#/components/responses/Done'
+        '400':
+          $ref: '#/components/responses/InvalidManagementRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ManagementForbidden'
+        '404':
+          $ref: '#/components/responses/JobNotFound'
+        '409':
+          $ref: '#/components/responses/JobFinished'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ManagementUnavailable'
+  /v1/accounts/{account_id}/jobs/{job_id}/cancel:
+    post:
+      operationId: cancelJob
+      summary: Cancel a job
+      description: Stops a job that has not finished, and is how to stop one whose key has been revoked, since a job belongs to its account and carries on without its key. What it finished is kept and stays charged. A chunk under way finishes and is charged, and until then the job reads as running with the reason cancelled. It then ends as failed with the reason cancelled.
+      tags: [Jobs]
+      x-required-permission: jobs
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/JobId'
+      responses:
+        '204':
+          $ref: '#/components/responses/Done'
+        '400':
+          $ref: '#/components/responses/InvalidManagementRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ManagementForbidden'
+        '404':
+          $ref: '#/components/responses/JobNotFound'
+        '409':
+          $ref: '#/components/responses/JobFinished'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ManagementUnavailable'
+  /v1/accounts/{account_id}/jobs/{job_id}/results:
+    get:
+      operationId: getJobResults
+      summary: Get a job's results
+      description: One page of a job's rows, as far as it has got. Results are kept for a while after the job ends, set by the operator. Until they move to shared storage, only the node that ran a job can serve them.
+      tags: [Jobs]
+      x-required-permission: jobs
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/JobId'
+        - $ref: '#/components/parameters/AfterPage'
+      responses:
+        '200':
+          $ref: '#/components/responses/JobResultsFound'
+        '400':
+          $ref: '#/components/responses/InvalidManagementRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ManagementForbidden'
+        '404':
+          $ref: '#/components/responses/JobNotFound'
+        '410':
+          $ref: '#/components/responses/ResultsExpired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ResultsUnavailable'
+  /v1/accounts/{account_id}/uploads/{job_id}/download:
+    get:
+      operationId: downloadJobResults
+      summary: Download a job's results as CSV or XLSX
+      description: |
+        Streams the job's finished rows as CSV (default) or XLSX (when `Accept`
+        is `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`),
+        with the customer's original columns followed by the enrichment columns.
+        Cells that could be interpreted as spreadsheet formulas are prefixed
+        with a single quote. A running job returns the rows that have finished
+        so far; a finished job returns all its rows until they expire.
+      tags: [Jobs]
+      x-required-permission: bulk
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/JobId'
+      responses:
+        '200':
+          $ref: '#/components/responses/JobResultsDownloaded'
+        '400':
+          $ref: '#/components/responses/InvalidManagementRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ManagementForbidden'
+        '404':
+          $ref: '#/components/responses/JobNotFound'
+        '410':
+          $ref: '#/components/responses/ResultsExpired'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ResultsUnavailable'
+  /v1/accounts/{account_id}/webhook:
+    get:
+      operationId: getWebhook
+      summary: Get the webhook URL
+      description: Where the account's events go when a job names no URL of its own.
+      tags: [Webhooks]
+      x-required-permission: webhooks:manage
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookFound'
+        '400':
+          $ref: '#/components/responses/InvalidManagementRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ManagementForbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ManagementUnavailable'
+    put:
+      operationId: setWebhook
+      summary: Set the webhook URL
+      description: Sets where the account's events go. The address is checked now and at each delivery.
+      tags: [Webhooks]
+      x-required-permission: webhooks:manage
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      requestBody:
+        $ref: '#/components/requestBodies/SetWebhook'
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookFound'
+        '400':
+          $ref: '#/components/responses/InvalidManagementRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ManagementForbidden'
+        '409':
+          $ref: '#/components/responses/ManagementConflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ManagementUnavailable'
+    delete:
+      operationId: clearWebhook
+      summary: Clear the webhook URL
+      description: The account's events go nowhere, unless a job names a URL of its own.
+      tags: [Webhooks]
+      x-required-permission: webhooks:manage
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      responses:
+        '204':
+          $ref: '#/components/responses/Done'
+        '400':
+          $ref: '#/components/responses/InvalidManagementRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ManagementForbidden'
+        '409':
+          $ref: '#/components/responses/ManagementConflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ManagementUnavailable'
+  /v1/accounts/{account_id}/webhook/test:
+    post:
+      operationId: testWebhook
+      summary: Send a test event
+      description: Queues a signed webhook.test event to the account's URL. The delivery log shows how it went.
+      tags: [Webhooks]
+      x-required-permission: webhooks:manage
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      responses:
+        '202':
+          $ref: '#/components/responses/EventQueued'
+        '400':
+          $ref: '#/components/responses/InvalidManagementRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ManagementForbidden'
+        '409':
+          $ref: '#/components/responses/WebhookNotConfigured'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ManagementUnavailable'
+  /v1/accounts/{account_id}/webhook/deliveries:
+    get:
+      operationId: listWebhookDeliveries
+      summary: List deliveries
+      description: The account's events and how their delivery went. It holds metadata only.
+      tags: [Webhooks]
+      x-required-permission: webhooks:manage
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/PageLimit'
+        - $ref: '#/components/parameters/AfterEvent'
+      responses:
+        '200':
+          $ref: '#/components/responses/DeliveriesFound'
+        '400':
+          $ref: '#/components/responses/InvalidManagementRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ManagementForbidden'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ManagementUnavailable'
+  /v1/accounts/{account_id}/webhook/secret:
+    post:
+      operationId: rotateWebhookSecret
+      summary: Create or rotate the webhook secret
+      description: Creates or replaces the account's signing secret and returns it once. The account uses it to verify delivery signatures.
+      tags: [Webhooks]
+      x-required-permission: webhooks:manage
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookSecret'
+        '400':
+          $ref: '#/components/responses/InvalidManagementRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/ManagementForbidden'
+        '409':
+          $ref: '#/components/responses/ManagementConflict'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ManagementUnavailable'
+  /v1/accounts/{account_id}/verifications:
+    post:
+      operationId: sendVerification
+      summary: Text a verification code
+      description: |
+        Texts a new code to the number in the body and returns the
+        verification's ID, which a check names. A new code to the same number
+        from the same account closes the one before it. The number must be a
+        mobile line: landline, VoIP, and toll-free numbers are refused, as are
+        numbers not in service and numbers that have opted out. Limits on each
+        number, area code, account, and client network bound how many codes go
+        out, and a number must wait a little between codes. Charged when
+        submitted, including a code the carrier rejects (message_rejected).
+      tags: [Verifications]
+      x-required-permission: verify
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      requestBody:
+        $ref: '#/components/requestBodies/SendVerification'
+      responses:
+        '201':
+          $ref: '#/components/responses/VerificationSent'
+        '400':
+          $ref: '#/components/responses/InvalidVerification'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/VerificationUnpaid'
+        '403':
+          $ref: '#/components/responses/VerificationForbidden'
+        '409':
+          $ref: '#/components/responses/NumberOptedOut'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/VerificationUnavailable'
+  /v1/accounts/{account_id}/verifications/{verification_id}/check:
+    post:
+      operationId: checkVerification
+      summary: Check a verification code
+      description: |
+        Checks the code your user entered against the verification. A right
+        code verifies it and uses it up, so it cannot be checked again. A wrong
+        code counts as a try, and too many close the verification. The answer
+        says which; a closed verification needs a new code. Only the account
+        that sent a code can check it. Not charged.
+      tags: [Verifications]
+      x-required-permission: verify
+      security:
+        - apiKeyBearer: []
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/VerificationId'
+      requestBody:
+        $ref: '#/components/requestBodies/CheckVerification'
+      responses:
+        '200':
+          $ref: '#/components/responses/VerificationChecked'
+        '400':
+          $ref: '#/components/responses/InvalidVerification'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/VerificationForbidden'
+        '404':
+          $ref: '#/components/responses/VerificationNotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/VerificationUnavailable'
+webhooks:
+  jobCompleted:
+    post:
+      operationId: receiveJobCompleted
+      summary: A job completed
+      description: Sent when a job has run all its rows. Its results can be read for as long as the operator keeps them.
+      tags: [Webhooks]
+      parameters:
+        - $ref: '#/components/parameters/EventIdHeader'
+        - $ref: '#/components/parameters/EventTypeHeader'
+        - $ref: '#/components/parameters/EventTimestampHeader'
+        - $ref: '#/components/parameters/EventSignatureHeader'
+      requestBody:
+        $ref: '#/components/requestBodies/JobEvent'
+      responses:
+        '200':
+          $ref: '#/components/responses/EventReceived'
+  jobFailed:
+    post:
+      operationId: receiveJobFailed
+      summary: A job failed
+      description: Sent when a job stops for good, because it was cancelled or a chunk kept failing. Its reason says which. What it finished stays readable.
+      tags: [Webhooks]
+      parameters:
+        - $ref: '#/components/parameters/EventIdHeader'
+        - $ref: '#/components/parameters/EventTypeHeader'
+        - $ref: '#/components/parameters/EventTimestampHeader'
+        - $ref: '#/components/parameters/EventSignatureHeader'
+      requestBody:
+        $ref: '#/components/requestBodies/JobEvent'
+      responses:
+        '200':
+          $ref: '#/components/responses/EventReceived'
+  jobPaused:
+    post:
+      operationId: receiveJobPaused
+      summary: A job paused
+      description: Sent when a job stops until something changes, such as the balance running out. Its reason says why. It keeps its place and can be resumed.
+      tags: [Webhooks]
+      parameters:
+        - $ref: '#/components/parameters/EventIdHeader'
+        - $ref: '#/components/parameters/EventTypeHeader'
+        - $ref: '#/components/parameters/EventTimestampHeader'
+        - $ref: '#/components/parameters/EventSignatureHeader'
+      requestBody:
+        $ref: '#/components/requestBodies/JobEvent'
+      responses:
+        '200':
+          $ref: '#/components/responses/EventReceived'
+  jobExpired:
+    post:
+      operationId: receiveJobExpired
+      summary: A job expired
+      description: Sent when a job was still unfinished after the longest the operator allows. What it finished stays readable.
+      tags: [Webhooks]
+      parameters:
+        - $ref: '#/components/parameters/EventIdHeader'
+        - $ref: '#/components/parameters/EventTypeHeader'
+        - $ref: '#/components/parameters/EventTimestampHeader'
+        - $ref: '#/components/parameters/EventSignatureHeader'
+      requestBody:
+        $ref: '#/components/requestBodies/JobEvent'
+      responses:
+        '200':
+          $ref: '#/components/responses/EventReceived'
+  webhookTest:
+    post:
+      operationId: receiveWebhookTest
+      summary: A test event
+      description: Sent when someone asks for one with testWebhook, to check that a receiver works. It is signed like any other event and is about nothing.
+      tags: [Webhooks]
+      parameters:
+        - $ref: '#/components/parameters/EventIdHeader'
+        - $ref: '#/components/parameters/EventTypeHeader'
+        - $ref: '#/components/parameters/EventTimestampHeader'
+        - $ref: '#/components/parameters/EventSignatureHeader'
+      requestBody:
+        $ref: '#/components/requestBodies/TestEvent'
+      responses:
+        '200':
+          $ref: '#/components/responses/EventReceived'
+  verificationDelivered:
+    post:
+      operationId: receiveVerificationDelivered
+      summary: A verification code was delivered
+      description: Sent when the carrier reports that a verification code was delivered to the number it was sent to.
+      tags: [Webhooks]
+      parameters:
+        - $ref: '#/components/parameters/EventIdHeader'
+        - $ref: '#/components/parameters/EventTypeHeader'
+        - $ref: '#/components/parameters/EventTimestampHeader'
+        - $ref: '#/components/parameters/EventSignatureHeader'
+      requestBody:
+        $ref: '#/components/requestBodies/VerificationDelivery'
+      responses:
+        '200':
+          $ref: '#/components/responses/EventReceived'
+  verificationFailed:
+    post:
+      operationId: receiveVerificationFailed
+      summary: A verification code was not delivered
+      description: Sent when the carrier reports that a verification code could not be delivered to the number it was sent to.
+      tags: [Webhooks]
+      parameters:
+        - $ref: '#/components/parameters/EventIdHeader'
+        - $ref: '#/components/parameters/EventTypeHeader'
+        - $ref: '#/components/parameters/EventTimestampHeader'
+        - $ref: '#/components/parameters/EventSignatureHeader'
+      requestBody:
+        $ref: '#/components/requestBodies/VerificationDelivery'
+      responses:
+        '200':
+          $ref: '#/components/responses/EventReceived'
+components:
+  securitySchemes:
+    apiKeyBearer:
+      type: http
+      scheme: bearer
+      description: The key ID, a dot, and the secret, over TLS only.
+  parameters:
+    AccountId:
+      name: account_id
+      in: path
+      required: true
+      description: |
+        The account the request concerns. The key's own account must be this
+        account or one of its ancestors. An account outside the key's tree and an
+        account that does not exist get the same 403, so the URL cannot be used to
+        discover which accounts exist.
+      schema:
+        $ref: '#/components/schemas/AccountIdValue'
+    VerificationId:
+      name: verification_id
+      in: path
+      required: true
+      description: A verification this account sent. One sent by any other account gets the same 404 as one that does not exist.
+      schema:
+        $ref: '#/components/schemas/VerificationIdValue'
+    KeyId:
+      name: key_id
+      in: path
+      required: true
+      description: A key on this account. A key on any other account gets the same 404 as one that does not exist.
+      schema:
+        $ref: '#/components/schemas/KeyIdValue'
+    PageLimit:
+      name: limit
+      in: query
+      required: false
+      description: The most items to return. The default is 50.
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 200
+        description: Items per page.
+        examples: [50]
+    AfterAccount:
+      name: after
+      in: query
+      required: false
+      description: Start after this account. Use nextAfter from the previous page.
+      schema:
+        $ref: '#/components/schemas/AccountIdValue'
+    AfterKey:
+      name: after
+      in: query
+      required: false
+      description: Start after this key. Use nextAfter from the previous page.
+      schema:
+        $ref: '#/components/schemas/KeyIdValue'
+    JobId:
+      name: job_id
+      in: path
+      required: true
+      description: The job.
+      schema:
+        $ref: '#/components/schemas/JobIdValue'
+    UploadProduct:
+      name: product
+      in: query
+      required: true
+      description: Which lookup each valid row of the CSV gets.
+      schema:
+        $ref: '#/components/schemas/Product'
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Makes the request safe to repeat. A repeat gets the job the first request made, and the same key with a different request gets a 409.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+        pattern: '^[A-Za-z0-9_.:-]{1,255}$'
+        description: Any value unique to this request, such as a UUID.
+        examples: [order-1234]
+    AfterJob:
+      name: after
+      in: query
+      required: false
+      description: Start after this job. Use nextAfter from the previous page.
+      schema:
+        $ref: '#/components/schemas/JobIdValue'
+    AfterEvent:
+      name: after
+      in: query
+      required: false
+      description: Start after this event. Use nextAfter from the previous page.
+      schema:
+        $ref: '#/components/schemas/EventIdValue'
+    AfterPage:
+      name: after
+      in: query
+      required: false
+      description: Start after this page. Use nextAfter from the previous page.
+      schema:
+        type: string
+        maxLength: 5
+        pattern: '^[0-9]+$'
+        description: A page number.
+        examples: ['0']
+    EventIdHeader:
+      name: X-Xgo-Event-Id
+      in: header
+      required: true
+      description: The event's ID, the same on every attempt. Use it to spot a repeat. The signature covers it.
+      schema:
+        $ref: '#/components/schemas/EventIdValue'
+    EventTypeHeader:
+      name: X-Xgo-Event-Type
+      in: header
+      required: true
+      description: The event's type.
+      schema:
+        type: string
+        enum: [job.completed, job.failed, job.paused, job.expired, webhook.test, verification.delivered, verification.failed]
+        maxLength: 32
+        description: One of the event types.
+        examples: [job.completed]
+    EventTimestampHeader:
+      name: X-Xgo-Timestamp
+      in: header
+      required: true
+      description: When this attempt was signed. Reject an old one. The signature covers it.
+      schema:
+        $ref: '#/components/schemas/Timestamp'
+    EventSignatureHeader:
+      name: X-Xgo-Signature
+      in: header
+      required: true
+      description: An HMAC-SHA256 signature, keyed with the account's webhook secret, over the SHA-256 of the event ID, a zero byte, the timestamp, a zero byte, and the body.
+      schema:
+        type: string
+        minLength: 44
+        maxLength: 44
+        pattern: '^[A-Za-z0-9+/]{43}=$'
+        description: The signature, in standard base64.
+        examples: ['AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=']
+
+  requestBodies:
+    TestEvent:
+      required: true
+      description: The test event.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/TestEvent'
+    JobEvent:
+      required: true
+      description: The event. It is a summary and holds no phone numbers.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/JobEvent'
+    VerificationDelivery:
+      required: true
+      description: The event. It never holds the phone number.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/VerificationDeliveryEvent'
+    CreateJob:
+      required: true
+      description: The numbers to look up.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CreateJobRequest'
+    UploadCSV:
+      required: true
+      description: |
+        A CSV or XLSX file. It may have a header row; every row must contain at
+        least one valid phone number. The product is in the query string.
+      content:
+        text/csv:
+          schema:
+            type: string
+            pattern: '^[\s\S]*$'
+            maxLength: 4194304
+            description: The CSV file to parse.
+            examples: ['number\n+12125550100\n']
+        application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+          schema:
+            type: string
+            pattern: '^[\s\S]*$'
+            maxLength: 4194304
+            description: The XLSX workbook to parse (first worksheet, within hard size, row, and cell limits).
+            examples: ['PK']
+    SetWebhook:
+      required: true
+      description: The account's new URL.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SetWebhookRequest'
+    CreateApiKey:
+      required: true
+      description: What the new key can do.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CreateApiKeyRequest'
+    UpdateApiKey:
+      required: true
+      description: What to change on the key.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/UpdateApiKeyRequest'
+    UpdateAccount:
+      required: true
+      description: The account's new spend cap.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/UpdateAccountRequest'
+    SendVerification:
+      required: true
+      description: The number to text a code to.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SendVerificationRequest'
+    CheckVerification:
+      required: true
+      description: The code your user entered.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CheckVerificationRequest'
+    Lookup:
+      required: true
+      description: The number to look up.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/LookupRequest'
+  headers:
+    JobLocation:
+      description: The job's URL.
+      required: true
+      schema:
+        type: string
+        maxLength: 128
+        pattern: '^/v1/accounts/AC[0-9a-f]{32}/jobs/JB[0-9a-f]{32}$'
+        description: A path on this server, under the job's account.
+        examples: [/v1/accounts/AC00000000000000000000000000000001/jobs/JB00000000000000000000000000000001]
+    UploadLocation:
+      description: The upload's URL.
+      required: true
+      schema:
+        type: string
+        maxLength: 128
+        pattern: '^/v1/accounts/AC[0-9a-f]{32}/uploads/JB[0-9a-f]{32}$'
+        description: A path on this server, under the upload's account.
+        examples: [/v1/accounts/AC00000000000000000000000000000001/uploads/JB00000000000000000000000000000001]
+    RequestId:
+      description: Server-generated request identifier. An inbound Request-Id never selects this value.
+      required: true
+      schema:
+        type: string
+        minLength: 34
+        maxLength: 34
+        pattern: '^RQ[0-9a-f]{32}$'
+        description: RQ followed by 128 random bits in lowercase hex.
+        examples: [RQ00000000000000000000000000000001]
+    RateLimitLimit:
+      description: Requests the client may make in a burst.
+      required: true
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 1000000
+        description: Bucket capacity.
+        examples: [10]
+    RateLimitRemaining:
+      description: Requests the client may still make before being limited.
+      required: true
+      schema:
+        type: integer
+        format: int32
+        minimum: 0
+        maximum: 1000000
+        description: Whole requests left in the bucket.
+        examples: [9]
+    RateLimitReset:
+      description: Seconds until the client's full burst is available again.
+      required: true
+      schema:
+        type: integer
+        format: int32
+        minimum: 0
+        maximum: 86400
+        description: Delay in whole seconds, rounded up.
+        examples: [1]
+    RetryAfter:
+      description: Seconds to wait before retrying.
+      required: true
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 86400
+        description: Wait in whole seconds before the next request can succeed.
+        examples: [1]
+    WWWAuthenticate:
+      description: The authentication scheme this API accepts.
+      required: true
+      schema:
+        type: string
+        maxLength: 128
+        pattern: '^Bearer realm="xgo".*$'
+        description: The Bearer challenge, with an error code when credentials were presented and failed.
+        examples: ['Bearer realm="xgo", error="invalid_token"']
+    AccountLocation:
+      description: The new account's URL.
+      required: true
+      schema:
+        type: string
+        maxLength: 64
+        pattern: '^/v1/accounts/AC[0-9a-f]{32}$'
+        description: A path on this server.
+        examples: [/v1/accounts/AC00000000000000000000000000000002]
+    ApiKeyLocation:
+      description: The new key's URL.
+      required: true
+      schema:
+        type: string
+        maxLength: 128
+        pattern: '^/v1/accounts/AC[0-9a-f]{32}/api-keys/X[KS][0-9a-f]{32}$'
+        description: A path on this server, under the key's account.
+        examples: [/v1/accounts/AC00000000000000000000000000000001/api-keys/XK00000000000000000000000000000001]
+    NoStore:
+      description: The response holds a secret, so it must not be stored anywhere on its way.
+      required: true
+      schema:
+        type: string
+        const: no-store
+        maxLength: 8
+        description: Always no-store.
+        examples: [no-store]
+  schemas:
+    AccountIdValue:
+      type: string
+      minLength: 34
+      maxLength: 34
+      pattern: '^AC[0-9a-f]{32}$'
+      description: AC followed by 32 lowercase hex characters.
+      examples: [AC00000000000000000000000000000001]
+    KeyIdValue:
+      type: string
+      minLength: 34
+      maxLength: 34
+      pattern: '^X[KS][0-9a-f]{32}$'
+      description: XK, or XS for a sandbox key, followed by 32 lowercase hex characters.
+      examples: [XK00000000000000000000000000000001]
+    Timestamp:
+      type: string
+      format: date-time
+      maxLength: 32
+      description: A time in RFC 3339 form, in whole seconds.
+      examples: ['2026-11-01T12:00:00Z']
+    Permission:
+      type: string
+      enum: [lookup, jobs, bulk, verify, 'account:read', 'keys:manage', 'webhooks:manage', 'subaccounts:manage', 'users:manage', 'billing:manage']
+      maxLength: 32
+      description: |
+        One right a key can hold. lookup, jobs, bulk, and verify use the product; the
+        rest manage the account.
+      examples: [lookup]
+    PermissionSet:
+      type: array
+      minItems: 1
+      maxItems: 10
+      uniqueItems: true
+      description: What a key can do. There is no implicit all, and a key must hold at least one.
+      items:
+        $ref: '#/components/schemas/Permission'
+      examples:
+        - [lookup]
+    Account:
+      type: object
+      description: One account in a tree.
+      additionalProperties: false
+      required: [id, parentId, state, createdAt, spendCapMicros]
+      properties:
+        id:
+          $ref: '#/components/schemas/AccountIdValue'
+        parentId:
+          type: [string, 'null']
+          minLength: 34
+          maxLength: 34
+          pattern: '^AC[0-9a-f]{32}$'
+          description: The account above this one; null at the top of the tree.
+          examples: [AC00000000000000000000000000000001]
+        state:
+          type: string
+          enum: [active, paused, closed]
+          maxLength: 8
+          description: |
+            The account's own state. It is usable only if it and every account above
+            it are active.
+          examples: [active]
+        createdAt:
+          $ref: '#/components/schemas/Timestamp'
+        spendCapMicros:
+          $ref: '#/components/schemas/SpendCap'
+      examples:
+        - id: AC00000000000000000000000000000002
+          parentId: AC00000000000000000000000000000001
+          state: active
+          createdAt: '2026-11-01T12:00:00Z'
+          spendCapMicros: null
+    AccountPage:
+      type: object
+      description: One page of accounts.
+      additionalProperties: false
+      required: [accounts, nextAfter]
+      properties:
+        accounts:
+          type: array
+          maxItems: 200
+          description: The accounts on this page.
+          items:
+            $ref: '#/components/schemas/Account'
+          examples:
+            - - id: AC00000000000000000000000000000002
+                parentId: AC00000000000000000000000000000001
+                state: active
+                createdAt: '2026-11-01T12:00:00Z'
+                spendCapMicros: null
+        nextAfter:
+          type: [string, 'null']
+          minLength: 34
+          maxLength: 34
+          pattern: '^AC[0-9a-f]{32}$'
+          description: Pass this as after for the next page; null on the last one.
+          examples: [AC00000000000000000000000000000002]
+      examples:
+        - accounts:
+            - id: AC00000000000000000000000000000002
+              parentId: AC00000000000000000000000000000001
+              state: active
+              createdAt: '2026-11-01T12:00:00Z'
+              spendCapMicros: null
+          nextAfter: null
+    ApiKey:
+      type: object
+      description: One key. It never holds the secret.
+      additionalProperties: false
+      required: [keyId, accountId, state, permissions, administration, sandbox, expiresAt, createdAt, createdBy, ipAllowlist]
+      properties:
+        keyId:
+          $ref: '#/components/schemas/KeyIdValue'
+        accountId:
+          $ref: '#/components/schemas/AccountIdValue'
+        state:
+          $ref: '#/components/schemas/KeyState'
+        permissions:
+          $ref: '#/components/schemas/PermissionSet'
+        administration:
+          $ref: '#/components/schemas/Administration'
+        sandbox:
+          $ref: '#/components/schemas/Sandbox'
+        expiresAt:
+          $ref: '#/components/schemas/ExpiresAt'
+        createdAt:
+          $ref: '#/components/schemas/Timestamp'
+        createdBy:
+          $ref: '#/components/schemas/CreatedBy'
+        ipAllowlist:
+          $ref: '#/components/schemas/IpAllowlist'
+      examples:
+        - keyId: XK00000000000000000000000000000001
+          accountId: AC00000000000000000000000000000001
+          state: active
+          permissions: [lookup]
+          administration: false
+          sandbox: false
+          expiresAt: null
+          createdAt: '2026-11-01T12:00:00Z'
+          createdBy: platform
+          ipAllowlist: []
+    SpendCap:
+      type: [integer, 'null']
+      format: int64
+      minimum: 0
+      maximum: 9000000000000000
+      description: |
+        The most this account and everything under it may spend in a calendar month,
+        UTC, in millionths of the currency unit; null if it has no cap of its own.
+      examples: [50000000]
+    IpAllowlist:
+      type: array
+      maxItems: 100
+      uniqueItems: false
+      description: The addresses and networks the key may be used from; empty means anywhere.
+      items:
+        type: string
+        minLength: 2
+        maxLength: 49
+        pattern: '^[0-9A-Fa-f:.]+(/[0-9]{1,3})?$'
+        description: An IP address or a CIDR network.
+        examples: [192.0.2.0/24]
+      examples:
+        - [192.0.2.0/24, 2001:db8::/32]
+    KeyState:
+      type: string
+      enum: [active, paused]
+      maxLength: 8
+      description: Whether the key is accepted. A revoked key has no state, because it no longer exists.
+      examples: [active]
+    Administration:
+      type: boolean
+      description: Whether the key holds any permission that manages the account rather than using the product.
+      examples: [false]
+    Sandbox:
+      type: boolean
+      description: Whether the key reaches the fake provider and is never billed.
+      examples: [false]
+    ExpiresAt:
+      type: [string, 'null']
+      format: date-time
+      maxLength: 32
+      description: When the key stops working; null if it never does.
+      examples: ['2027-01-01T00:00:00Z']
+    CreatedBy:
+      type: string
+      maxLength: 34
+      pattern: '^(platform|X[KS][0-9a-f]{32})$'
+      description: The key that created this one, or platform when the operator did.
+      examples: [platform]
+    CreatedApiKey:
+      type: object
+      description: A new key with its secret. Send requests with the key ID, a dot, and the secret as a bearer token.
+      additionalProperties: false
+      required: [keyId, secret, accountId, state, permissions, administration, sandbox, expiresAt, createdAt, createdBy, ipAllowlist]
+      properties:
+        keyId:
+          $ref: '#/components/schemas/KeyIdValue'
+        secret:
+          type: string
+          minLength: 43
+          maxLength: 43
+          pattern: '^[A-Za-z0-9_-]{43}$'
+          description: The secret, shown only here. Only its hash is kept, so it cannot be recovered.
+          examples: [AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA]
+        accountId:
+          $ref: '#/components/schemas/AccountIdValue'
+        state:
+          $ref: '#/components/schemas/KeyState'
+        permissions:
+          $ref: '#/components/schemas/PermissionSet'
+        administration:
+          $ref: '#/components/schemas/Administration'
+        sandbox:
+          $ref: '#/components/schemas/Sandbox'
+        expiresAt:
+          $ref: '#/components/schemas/ExpiresAt'
+        createdAt:
+          $ref: '#/components/schemas/Timestamp'
+        createdBy:
+          $ref: '#/components/schemas/CreatedBy'
+        ipAllowlist:
+          $ref: '#/components/schemas/IpAllowlist'
+      examples:
+        - keyId: XK00000000000000000000000000000001
+          secret: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+          accountId: AC00000000000000000000000000000001
+          state: active
+          permissions: [lookup]
+          administration: false
+          sandbox: false
+          expiresAt: null
+          createdAt: '2026-11-01T12:00:00Z'
+          createdBy: platform
+          ipAllowlist: []
+    ApiKeyPage:
+      type: object
+      description: One page of keys.
+      additionalProperties: false
+      required: [apiKeys, nextAfter]
+      properties:
+        apiKeys:
+          type: array
+          maxItems: 200
+          description: The keys on this page.
+          items:
+            $ref: '#/components/schemas/ApiKey'
+          examples:
+            - - keyId: XK00000000000000000000000000000001
+                accountId: AC00000000000000000000000000000001
+                state: active
+                permissions: [lookup]
+                administration: false
+                sandbox: false
+                expiresAt: null
+                createdAt: '2026-11-01T12:00:00Z'
+                createdBy: platform
+                ipAllowlist: []
+        nextAfter:
+          type: [string, 'null']
+          minLength: 34
+          maxLength: 34
+          pattern: '^X[KS][0-9a-f]{32}$'
+          description: Pass this as after for the next page of keys; null on the last one.
+          examples: [XK00000000000000000000000000000001]
+      examples:
+        - apiKeys:
+            - keyId: XK00000000000000000000000000000001
+              accountId: AC00000000000000000000000000000001
+              state: active
+              permissions: [lookup]
+              administration: false
+              sandbox: false
+              expiresAt: null
+              createdAt: '2026-11-01T12:00:00Z'
+              createdBy: platform
+              ipAllowlist: []
+          nextAfter: null
+    CreateApiKeyRequest:
+      type: object
+      description: The key to create.
+      additionalProperties: false
+      required: [permissions]
+      properties:
+        permissions:
+          $ref: '#/components/schemas/PermissionSet'
+        expiresAt:
+          type: string
+          format: date-time
+          maxLength: 32
+          description: When the key stops working, in the future. Without it the key never expires.
+          examples: ['2027-01-01T00:00:00Z']
+        sandbox:
+          type: boolean
+          description: Make a key that reaches the fake provider and is never billed. The default is false.
+          examples: [false]
+        ipAllowlist:
+          $ref: '#/components/schemas/IpAllowlist'
+      examples:
+        - permissions: [lookup]
+    UpdateApiKeyRequest:
+      type: object
+      description: What to change on a key. Only the members sent change.
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        permissions:
+          $ref: '#/components/schemas/PermissionSet'
+        expiresAt:
+          $ref: '#/components/schemas/ExpiresAt'
+        ipAllowlist:
+          $ref: '#/components/schemas/IpAllowlist'
+      examples:
+        - ipAllowlist: [192.0.2.0/24]
+    UpdateAccountRequest:
+      type: object
+      description: The account's spend cap.
+      additionalProperties: false
+      required: [spendCapMicros]
+      properties:
+        spendCapMicros:
+          $ref: '#/components/schemas/SpendCap'
+      examples:
+        - spendCapMicros: 50000000
+    JobIdValue:
+      type: string
+      minLength: 34
+      maxLength: 34
+      pattern: '^JB[0-9a-f]{32}$'
+      description: JB followed by 32 lowercase hex characters.
+      examples: [JB00000000000000000000000000000001]
+    EventIdValue:
+      type: string
+      minLength: 34
+      maxLength: 128
+      pattern: '^EV[0-9a-f]{32}((\.[0-9]+\.[a-z]+)|\.(delivered|failed))?$'
+      description: EV followed by 32 lowercase hex characters, and for a job's event the moment and the state it reports, or for a verification's delivery the outcome.
+      examples: [EV00000000000000000000000000000001]
+    Product:
+      type: string
+      enum: [caller-name, carrier, lrn, enrichment]
+      maxLength: 16
+      description: Which lookup each number gets.
+      examples: [enrichment]
+    WebhookUrl:
+      type: string
+      format: uri
+      minLength: 9
+      maxLength: 2048
+      pattern: '^https://'
+      description: An HTTPS URL with no credentials in it, on a public address.
+      examples: ['https://receiver.example/hook']
+    JobState:
+      type: string
+      enum: [preview, pending, running, paused, completed, failed, expired]
+      maxLength: 16
+      description: Where the job is. A paused job keeps its place and can be resumed.
+      examples: [running]
+    JobReason:
+      type: [string, 'null']
+      enum: [insufficient_balance, spend_cap_reached, account_inactive, repeated_failure, unreadable_input, expired, cancelled, null]
+      maxLength: 32
+      description: Why the job paused or stopped.
+      examples: [insufficient_balance]
+    RowCount:
+      type: integer
+      format: int32
+      minimum: 0
+      maximum: 10000
+      description: A number of rows.
+      examples: [2]
+    QueryCount:
+      type: integer
+      format: int64
+      minimum: 0
+      maximum: 10000
+      description: The queries billed so far.
+      examples: [2]
+    JobCost:
+      type: integer
+      format: int64
+      minimum: 0
+      maximum: 10000000000000
+      description: What the job has cost so far, in millionths of the currency unit.
+      examples: [5000]
+    RejectedRow:
+      type: object
+      description: A row of the input that was left out and is not billed.
+      additionalProperties: false
+      required: [index, code]
+      properties:
+        index:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 9999
+          description: The row's place in phoneNumbers, from zero.
+          examples: [3]
+        code:
+          type: string
+          enum: [invalid_request, invalid_phone_number, unsupported_region, unsupported_number_type, reserved_number, unassigned_area_code]
+          maxLength: 32
+          description: Why the number cannot be looked up.
+          examples: [invalid_phone_number]
+      examples:
+        - index: 3
+          code: invalid_phone_number
+    Job:
+      type: object
+      description: A job. It never holds the numbers or their answers.
+      additionalProperties: false
+      required: [id, accountId, kind, product, sandbox, state, reason, webhookUrl, totalRows, invalidRows, duplicateRows, processedRows, queries, costMicros, createdAt, updatedAt, resultsExpireAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/JobIdValue'
+        accountId:
+          $ref: '#/components/schemas/AccountIdValue'
+        kind:
+          type: string
+          enum: [async, bulk]
+          maxLength: 8
+          description: How the job was made.
+          examples: [async]
+        product:
+          $ref: '#/components/schemas/Product'
+        sandbox:
+          type: boolean
+          description: Whether a sandbox key made it. It reaches the fake provider and is never billed.
+          examples: [false]
+        state:
+          $ref: '#/components/schemas/JobState'
+        reason:
+          $ref: '#/components/schemas/JobReason'
+        webhookUrl:
+          type: [string, 'null']
+          format: uri
+          maxLength: 2048
+          description: Where this job's events go, in place of the account's URL.
+          examples: ['https://receiver.example/hook']
+        totalRows:
+          $ref: '#/components/schemas/RowCount'
+        invalidRows:
+          $ref: '#/components/schemas/RowCount'
+        duplicateRows:
+          $ref: '#/components/schemas/RowCount'
+        processedRows:
+          $ref: '#/components/schemas/RowCount'
+        queries:
+          $ref: '#/components/schemas/QueryCount'
+        costMicros:
+          $ref: '#/components/schemas/JobCost'
+        createdAt:
+          $ref: '#/components/schemas/Timestamp'
+        updatedAt:
+          $ref: '#/components/schemas/Timestamp'
+        resultsExpireAt:
+          type: [string, 'null']
+          format: date-time
+          maxLength: 32
+          description: When the results go. Null until the job ends, and after they have gone.
+          examples: ['2026-11-02T12:00:00Z']
+        rejected:
+          type: array
+          maxItems: 100
+          description: The rows left out, in a new job's response only. It lists at most 100; invalidRows has the count.
+          items:
+            $ref: '#/components/schemas/RejectedRow'
+          examples:
+            - - index: 3
+                code: invalid_phone_number
+      examples:
+        - id: JB00000000000000000000000000000001
+          accountId: AC00000000000000000000000000000001
+          kind: async
+          product: enrichment
+          sandbox: false
+          state: pending
+          reason: null
+          webhookUrl: null
+          totalRows: 2
+          invalidRows: 0
+          duplicateRows: 0
+          processedRows: 0
+          queries: 0
+          costMicros: 0
+          createdAt: '2026-11-01T12:00:00Z'
+          updatedAt: '2026-11-01T12:00:00Z'
+          resultsExpireAt: null
+    JobPage:
+      type: object
+      description: A page of jobs.
+      additionalProperties: false
+      required: [jobs, nextAfter]
+      properties:
+        jobs:
+          type: array
+          maxItems: 200
+          description: The jobs on this page.
+          items:
+            $ref: '#/components/schemas/Job'
+          examples: [[]]
+        nextAfter:
+          type: [string, 'null']
+          maxLength: 34
+          pattern: '^JB[0-9a-f]{32}$'
+          description: Where the next page starts, or null on the last one.
+          examples: [JB00000000000000000000000000000001]
+      examples:
+        - jobs: []
+          nextAfter: null
+    JobRow:
+      type: object
+      description: One number's answer. A group is present when the job's product asks for it.
+      additionalProperties: false
+      required: [row, status, phoneNumber, region, numberType, asOf, billing]
+      properties:
+        row:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 9999
+          description: The row's place among the job's numbers, from zero.
+          examples: [0]
+        status:
+          type: string
+          enum: [answered, failed]
+          maxLength: 8
+          description: Whether the upstream answered this number. A failed row is not billed.
+          examples: [answered]
+        phoneNumber:
+          $ref: '#/components/schemas/PhoneNumber'
+        region:
+          $ref: '#/components/schemas/Region'
+        numberType:
+          $ref: '#/components/schemas/NumberType'
+        extensionStripped:
+          $ref: '#/components/schemas/ExtensionStripped'
+        vanityConverted:
+          $ref: '#/components/schemas/VanityConverted'
+        asOf:
+          $ref: '#/components/schemas/AsOf'
+        callerName:
+          $ref: '#/components/schemas/CallerNameGroup'
+        carrier:
+          $ref: '#/components/schemas/CarrierGroup'
+        routing:
+          $ref: '#/components/schemas/RoutingGroup'
+        billing:
+          $ref: '#/components/schemas/Billing'
+      examples:
+        - row: 0
+          status: answered
+          phoneNumber: '+12125550123'
+          region: US
+          numberType: fixed_line_or_mobile
+          asOf: '2026-11-01T12:00:00Z'
+          carrier:
+            status: ok
+            source: upstream
+            ocn: '9101'
+          billing:
+            billed: true
+            amountMicros: 1500
+            currency: USD
+            reason: upstream_data
+    JobResults:
+      type: object
+      description: A page of a job's rows. Pages are as the job ran them, of up to 500 rows.
+      additionalProperties: false
+      required: [jobId, rows, nextAfter]
+      properties:
+        jobId:
+          $ref: '#/components/schemas/JobIdValue'
+        rows:
+          type: array
+          maxItems: 500
+          description: The rows on this page.
+          items:
+            $ref: '#/components/schemas/JobRow'
+          examples: [[]]
+        nextAfter:
+          type: [string, 'null']
+          maxLength: 5
+          pattern: '^[0-9]+$'
+          description: Where the next page starts, or null if no more are ready.
+          examples: ['0']
+      examples:
+        - jobId: JB00000000000000000000000000000001
+          rows: []
+          nextAfter: null
+    CreateJobRequest:
+      type: object
+      description: The numbers to look up. Each row is its own query, so a number listed twice is billed twice.
+      additionalProperties: false
+      required: [product, phoneNumbers]
+      properties:
+        product:
+          $ref: '#/components/schemas/Product'
+        phoneNumbers:
+          type: array
+          minItems: 1
+          maxItems: 10000
+          description: The numbers, in the forms a lookup accepts. A row that cannot be looked up is left out and not billed.
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+            pattern: '^[^\x00-\x1f]+$'
+            description: A phone number.
+            examples: ['+12125550123']
+          examples:
+            - ['+12125550123', '+12125550124']
+        webhookUrl:
+          $ref: '#/components/schemas/WebhookUrl'
+      examples:
+        - product: enrichment
+          phoneNumbers: ['+12125550123', '+12125550124']
+    Webhook:
+      type: object
+      description: Where an account's events go.
+      additionalProperties: false
+      required: [url]
+      properties:
+        url:
+          type: [string, 'null']
+          format: uri
+          maxLength: 2048
+          description: The account's URL, or null for none.
+          examples: ['https://receiver.example/hook']
+      examples:
+        - url: https://receiver.example/hook
+    SetWebhookRequest:
+      type: object
+      description: The URL to set as the account's default.
+      additionalProperties: false
+      required: [url]
+      properties:
+        url:
+          $ref: '#/components/schemas/WebhookUrl'
+      examples:
+        - url: https://receiver.example/hook
+    QueuedEvent:
+      type: object
+      description: An event waiting to be sent.
+      additionalProperties: false
+      required: [eventId]
+      properties:
+        eventId:
+          $ref: '#/components/schemas/EventIdValue'
+      examples:
+        - eventId: EV00000000000000000000000000000001
+    Delivery:
+      type: object
+      description: One event in the delivery log. It holds metadata only.
+      additionalProperties: false
+      required: [id, type, state, attempts, lastStatus, createdAt, deliveredAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/EventIdValue'
+        type:
+          type: string
+          enum: [job.completed, job.failed, job.paused, job.expired, webhook.test]
+          maxLength: 32
+          description: What the event was about.
+          examples: [job.completed]
+        state:
+          type: string
+          enum: [pending, delivering, delivered, dead]
+          maxLength: 16
+          description: Where the event is. A dead event ran out of retries.
+          examples: [delivered]
+        attempts:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 1000000
+          description: How many attempts have failed.
+          examples: [0]
+        lastStatus:
+          type: [integer, 'null']
+          format: int32
+          minimum: 100
+          maximum: 599
+          description: The status the receiver last answered with, or null if it has not answered.
+          examples: [200]
+        createdAt:
+          $ref: '#/components/schemas/Timestamp'
+        deliveredAt:
+          type: [string, 'null']
+          format: date-time
+          maxLength: 32
+          description: When the receiver accepted it, or null.
+          examples: ['2026-11-01T12:00:05Z']
+      examples:
+        - id: EV00000000000000000000000000000001
+          type: job.completed
+          state: delivered
+          attempts: 0
+          lastStatus: 200
+          createdAt: '2026-11-01T12:00:00Z'
+          deliveredAt: '2026-11-01T12:00:05Z'
+    DeliveryPage:
+      type: object
+      description: A page of the delivery log.
+      additionalProperties: false
+      required: [deliveries, nextAfter]
+      properties:
+        deliveries:
+          type: array
+          maxItems: 200
+          description: The events on this page.
+          items:
+            $ref: '#/components/schemas/Delivery'
+          examples: [[]]
+        nextAfter:
+          type: [string, 'null']
+          maxLength: 128
+          pattern: '^EV[0-9a-f]{32}(\.[0-9]+\.[a-z]+)?$'
+          description: Where the log's next page starts; null on the last page.
+          examples: [EV00000000000000000000000000000001]
+      examples:
+        - deliveries: []
+          nextAfter: null
+    WebhookSecret:
+      type: object
+      description: An account's webhook signing secret, shown once when it is created or rotated. The stored copy is sealed and never shown again.
+      additionalProperties: false
+      required: [secret]
+      properties:
+        secret:
+          type: string
+          minLength: 44
+          maxLength: 44
+          pattern: '^[A-Za-z0-9+/]{43}=$'
+          description: The 32-byte HMAC-SHA256 key, in standard base64.
+          examples: ['AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=']
+      examples:
+        - secret: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    TestEvent:
+      type: object
+      description: What a test event carries.
+      additionalProperties: false
+      required: [id, type, accountId, createdAt]
+      properties:
+        id:
+          $ref: '#/components/schemas/EventIdValue'
+        type:
+          type: string
+          const: webhook.test
+          maxLength: 12
+          description: That this is a test.
+          examples: [webhook.test]
+        accountId:
+          $ref: '#/components/schemas/AccountIdValue'
+        createdAt:
+          $ref: '#/components/schemas/Timestamp'
+      examples:
+        - id: EV00000000000000000000000000000001
+          type: webhook.test
+          accountId: AC00000000000000000000000000000001
+          createdAt: '2026-11-01T12:00:00Z'
+    JobEvent:
+      type: object
+      description: What a job event carries. It never holds a phone number or an answer.
+      additionalProperties: false
+      required: [id, type, accountId, createdAt, job]
+      properties:
+        id:
+          $ref: '#/components/schemas/EventIdValue'
+        type:
+          type: string
+          enum: [job.completed, job.failed, job.paused, job.expired]
+          maxLength: 32
+          description: What happened.
+          examples: [job.completed]
+        accountId:
+          $ref: '#/components/schemas/AccountIdValue'
+        createdAt:
+          $ref: '#/components/schemas/Timestamp'
+        job:
+          type: object
+          description: The job as it stood when this happened.
+          additionalProperties: false
+          required: [id, kind, product, sandbox, state, totalRows, processedRows, queries, costMicros, reason]
+          properties:
+            id:
+              $ref: '#/components/schemas/JobIdValue'
+            kind:
+              type: string
+              enum: [async, bulk]
+              maxLength: 8
+              description: How the job was made, as in a job's own kind.
+              examples: [async]
+            product:
+              $ref: '#/components/schemas/Product'
+            sandbox:
+              type: boolean
+              description: Whether this came from the sandbox.
+              examples: [false]
+            state:
+              $ref: '#/components/schemas/JobState'
+            totalRows:
+              $ref: '#/components/schemas/RowCount'
+            processedRows:
+              $ref: '#/components/schemas/RowCount'
+            queries:
+              $ref: '#/components/schemas/QueryCount'
+            costMicros:
+              $ref: '#/components/schemas/JobCost'
+            reason:
+              $ref: '#/components/schemas/JobReason'
+          examples:
+            - id: JB00000000000000000000000000000001
+              kind: async
+              product: enrichment
+              sandbox: false
+              state: completed
+              totalRows: 2
+              processedRows: 2
+              queries: 2
+              costMicros: 5000
+              reason: null
+      examples:
+        - id: EV00000000000000000000000000000001
+          type: job.completed
+          accountId: AC00000000000000000000000000000001
+          createdAt: '2026-11-01T12:00:00Z'
+          job:
+            id: JB00000000000000000000000000000001
+            kind: async
+            product: enrichment
+            sandbox: false
+            state: completed
+            totalRows: 2
+            processedRows: 2
+            queries: 2
+            costMicros: 5000
+            reason: null
+    VerificationDeliveryEvent:
+      type: object
+      description: What a verification delivery event carries. It never holds a phone number.
+      additionalProperties: false
+      required: [id, type, accountId, createdAt, verification]
+      properties:
+        id:
+          $ref: '#/components/schemas/EventIdValue'
+        type:
+          type: string
+          enum: [verification.delivered, verification.failed]
+          maxLength: 32
+          description: Whether the code was delivered.
+          examples: [verification.delivered]
+        accountId:
+          $ref: '#/components/schemas/AccountIdValue'
+        createdAt:
+          $ref: '#/components/schemas/Timestamp'
+        verification:
+          type: object
+          description: The verification the report is about.
+          additionalProperties: false
+          required: [id]
+          properties:
+            id:
+              $ref: '#/components/schemas/VerificationIdValue'
+      examples:
+        - id: EV00000000000000000000000000000001.delivered
+          type: verification.delivered
+          accountId: AC00000000000000000000000000000001
+          createdAt: '2026-11-01T12:00:00Z'
+          verification:
+            id: VF00000000000000000000000000000001
+    LookupRequest:
+      type: object
+      description: A lookup query.
+      additionalProperties: false
+      required: [phoneNumber]
+      properties:
+        phoneNumber:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^[^\x00-\x1f]+$'
+          description: |
+            A US or Canadian number in any common format. Parentheses, dashes,
+            dots, spaces, and a leading 1, +1, or 011 are accepted.
+          examples: ['+12125550123']
+      examples:
+        - phoneNumber: '(212) 555-0123'
+    VerificationIdValue:
+      type: string
+      minLength: 34
+      maxLength: 34
+      pattern: '^VF[0-9a-f]{32}$'
+      description: VF followed by 128 random bits in lowercase hex.
+      examples: [VF00000000000000000000000000000001]
+    SendVerificationRequest:
+      type: object
+      description: A code to send.
+      additionalProperties: false
+      required: [phoneNumber]
+      properties:
+        phoneNumber:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^[^\x00-\x1f]+$'
+          description: |
+            A US or Canadian mobile number in any common format. Parentheses,
+            dashes, dots, spaces, and a leading 1, +1, or 011 are accepted.
+          examples: ['+12125550234']
+      examples:
+        - phoneNumber: '(212) 555-0234'
+    CheckVerificationRequest:
+      type: object
+      description: A code to check.
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          type: string
+          minLength: 6
+          maxLength: 6
+          pattern: '^[0-9]{6}$'
+          description: The six digits your user entered.
+          examples: ['123456']
+      examples:
+        - code: '123456'
+    Verification:
+      type: object
+      description: A code that was sent and can now be checked.
+      additionalProperties: false
+      required: [id, status, requestId]
+      properties:
+        id:
+          $ref: '#/components/schemas/VerificationIdValue'
+        status:
+          type: string
+          const: pending
+          maxLength: 7
+          description: Always pending, until a check.
+          examples: [pending]
+        requestId:
+          $ref: '#/components/schemas/RequestIdValue'
+      examples:
+        - id: VF00000000000000000000000000000001
+          status: pending
+          requestId: RQ00000000000000000000000000000001
+    VerificationCheck:
+      type: object
+      description: How a check went.
+      additionalProperties: false
+      required: [id, status, requestId]
+      properties:
+        id:
+          $ref: '#/components/schemas/VerificationIdValue'
+        status:
+          type: string
+          enum: [verified, incorrect, expired, too_many_attempts, closed]
+          maxLength: 17
+          description: |
+            verified: the code was right, and is now used up. incorrect: the
+            code was wrong; the try counted, and another may follow. expired,
+            too_many_attempts, and closed: the verification can no longer be
+            checked, because its time ran out, it had too many wrong tries, or it
+            was already verified, replaced by a newer code, or never delivered.
+            Send a new code.
+          examples: [verified]
+        requestId:
+          $ref: '#/components/schemas/RequestIdValue'
+      examples:
+        - id: VF00000000000000000000000000000001
+          status: verified
+          requestId: RQ00000000000000000000000000000001
+    GroupStatus:
+      type: string
+      enum: [ok, no_data, not_in_service, inconclusive, failed]
+      maxLength: 16
+      description: |
+        How this group was answered. no_data is a definitive answer that the number
+        is valid and has none; not_in_service means it is not in service or not
+        allocated; inconclusive means the source could not say; failed means no
+        answer was received.
+      examples: [ok]
+    GroupSource:
+      type: string
+      enum: [cache, upstream]
+      maxLength: 8
+      description: Whether the answer came from a stored answer or from the upstream source for this query.
+      examples: [upstream]
+    CacheAgeSeconds:
+      type: integer
+      format: int64
+      minimum: 0
+      maximum: 31536000
+      description: How old a stored answer is. Present only when the source is cache.
+      examples: [120]
+    CallerNameGroup:
+      type: object
+      description: The caller name of the number, when the status is ok.
+      additionalProperties: false
+      required: [status, source]
+      properties:
+        status:
+          $ref: '#/components/schemas/GroupStatus'
+        source:
+          $ref: '#/components/schemas/GroupSource'
+        cacheAgeSeconds:
+          $ref: '#/components/schemas/CacheAgeSeconds'
+        value:
+          type: string
+          maxLength: 256
+          pattern: '^[^\x00-\x1f]*$'
+          description: The caller name. It comes from a third party; treat it as untrusted text.
+          examples: [EXAMPLE BUSINESS]
+        available:
+          type: boolean
+          description: Whether a caller name is available for this number.
+          examples: [true]
+      examples:
+        - status: ok
+          source: upstream
+          value: EXAMPLE BUSINESS
+          available: true
+    CarrierGroup:
+      type: object
+      description: The carrier serving the number, when the status is ok. It changes when a number ports, so it is never stored and its source is always upstream.
+      additionalProperties: false
+      required: [status, source]
+      properties:
+        status:
+          $ref: '#/components/schemas/GroupStatus'
+        source:
+          $ref: '#/components/schemas/GroupSource'
+        ocn:
+          type: string
+          maxLength: 16
+          pattern: '^[0-9A-Za-z]+$'
+          description: The operating company number.
+          examples: ['9101']
+      examples:
+        - status: ok
+          source: upstream
+          ocn: '9101'
+    RoutingGroup:
+      type: object
+      description: How the number routes, when the status is ok. It is never stored, so its source is always upstream.
+      additionalProperties: false
+      required: [status, source]
+      properties:
+        status:
+          $ref: '#/components/schemas/GroupStatus'
+        source:
+          $ref: '#/components/schemas/GroupSource'
+        lrn:
+          type: string
+          minLength: 10
+          maxLength: 10
+          pattern: '^[0-9]{10}$'
+          description: The location routing number.
+          examples: ['2125550000']
+        state:
+          type: string
+          minLength: 2
+          maxLength: 2
+          pattern: '^[A-Z]{2}$'
+          description: The state or province of the routing number.
+          examples: [NY]
+        lata:
+          type: string
+          maxLength: 8
+          pattern: '^[0-9]+$'
+          description: The local access and transport area.
+          examples: ['132']
+      examples:
+        - status: ok
+          source: upstream
+          lrn: '2125550000'
+          state: NY
+          lata: '132'
+    Billing:
+      type: object
+      description: Whether this query was billed, and why.
+      additionalProperties: false
+      required: [billed, amountMicros, currency, reason]
+      properties:
+        billed:
+          type: boolean
+          description: Whether the query is charged to the account.
+          examples: [true]
+        amountMicros:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 1000000000
+          description: The charge in millionths of the currency unit, so 2500 is $0.0025 in USD; zero when not billed.
+          examples: [2500]
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+          pattern: '^[A-Z]{3}$'
+          description: The currency of the account's balance.
+          examples: [USD]
+        reason:
+          type: string
+          enum: [cached_answer, shared_answer, upstream_data, upstream_no_data, upstream_not_in_service, upstream_charged_inconclusive, upstream_inconclusive, upstream_failed, combined_answered, combined_partial, sandbox]
+          maxLength: 32
+          description: Why the query was or was not billed.
+          examples: [upstream_data]
+      examples:
+        - billed: true
+          amountMicros: 2500
+          currency: USD
+          reason: upstream_data
+    NumberType:
+      type: string
+      enum: [fixed_line, mobile, fixed_line_or_mobile, voip, unknown]
+      maxLength: 24
+      description: The class of the number.
+      examples: [mobile]
+    PhoneNumber:
+      type: string
+      minLength: 12
+      maxLength: 12
+      pattern: '^\+1[0-9]{10}$'
+      description: The number in E.164 form.
+      examples: ['+12125550123']
+    Region:
+      type: string
+      enum: [US, CA]
+      maxLength: 2
+      description: The country of the number.
+      examples: [US]
+    AsOf:
+      type: string
+      format: date-time
+      maxLength: 32
+      description: When this response was produced.
+      examples: ['2026-11-01T12:00:00Z']
+    RequestIdValue:
+      type: string
+      minLength: 34
+      maxLength: 34
+      pattern: '^RQ[0-9a-f]{32}$'
+      description: The same value as the Request-Id response header.
+      examples: [RQ00000000000000000000000000000001]
+    ExtensionStripped:
+      type: boolean
+      description: Present and true when the input had an extension, which was dropped.
+      examples: [true]
+    VanityConverted:
+      type: boolean
+      description: Present and true when letters in the input were converted to digits.
+      examples: [true]
+    CallerNameLookup:
+      type: object
+      description: The answer to a caller name query.
+      additionalProperties: false
+      required: [requestId, phoneNumber, region, numberType, asOf, callerName, billing]
+      properties:
+        requestId:
+          $ref: '#/components/schemas/RequestIdValue'
+        phoneNumber:
+          $ref: '#/components/schemas/PhoneNumber'
+        region:
+          $ref: '#/components/schemas/Region'
+        numberType:
+          $ref: '#/components/schemas/NumberType'
+        extensionStripped:
+          $ref: '#/components/schemas/ExtensionStripped'
+        vanityConverted:
+          $ref: '#/components/schemas/VanityConverted'
+        asOf:
+          $ref: '#/components/schemas/AsOf'
+        callerName:
+          $ref: '#/components/schemas/CallerNameGroup'
+        billing:
+          $ref: '#/components/schemas/Billing'
+      examples:
+        - requestId: RQ00000000000000000000000000000001
+          phoneNumber: '+12125550123'
+          region: US
+          numberType: fixed_line_or_mobile
+          asOf: '2026-11-01T12:00:00Z'
+          callerName:
+            status: ok
+            source: upstream
+            value: EXAMPLE BUSINESS
+            available: true
+          billing:
+            billed: true
+            amountMicros: 2500
+            currency: USD
+            reason: upstream_data
+    CarrierLookup:
+      type: object
+      description: The answer to a carrier query.
+      additionalProperties: false
+      required: [requestId, phoneNumber, region, numberType, asOf, carrier, billing]
+      properties:
+        requestId:
+          $ref: '#/components/schemas/RequestIdValue'
+        phoneNumber:
+          $ref: '#/components/schemas/PhoneNumber'
+        region:
+          $ref: '#/components/schemas/Region'
+        numberType:
+          $ref: '#/components/schemas/NumberType'
+        extensionStripped:
+          $ref: '#/components/schemas/ExtensionStripped'
+        vanityConverted:
+          $ref: '#/components/schemas/VanityConverted'
+        asOf:
+          $ref: '#/components/schemas/AsOf'
+        carrier:
+          $ref: '#/components/schemas/CarrierGroup'
+        billing:
+          $ref: '#/components/schemas/Billing'
+      examples:
+        - requestId: RQ00000000000000000000000000000001
+          phoneNumber: '+12125550123'
+          region: US
+          numberType: fixed_line_or_mobile
+          asOf: '2026-11-01T12:00:00Z'
+          carrier:
+            status: ok
+            source: upstream
+            ocn: '9101'
+          billing:
+            billed: true
+            amountMicros: 1500
+            currency: USD
+            reason: upstream_data
+    LrnLookup:
+      type: object
+      description: The answer to a routing query.
+      additionalProperties: false
+      required: [requestId, phoneNumber, region, numberType, asOf, routing, billing]
+      properties:
+        requestId:
+          $ref: '#/components/schemas/RequestIdValue'
+        phoneNumber:
+          $ref: '#/components/schemas/PhoneNumber'
+        region:
+          $ref: '#/components/schemas/Region'
+        numberType:
+          $ref: '#/components/schemas/NumberType'
+        extensionStripped:
+          $ref: '#/components/schemas/ExtensionStripped'
+        vanityConverted:
+          $ref: '#/components/schemas/VanityConverted'
+        asOf:
+          $ref: '#/components/schemas/AsOf'
+        routing:
+          $ref: '#/components/schemas/RoutingGroup'
+        billing:
+          $ref: '#/components/schemas/Billing'
+      examples:
+        - requestId: RQ00000000000000000000000000000001
+          phoneNumber: '+12125550123'
+          region: US
+          numberType: mobile
+          asOf: '2026-11-01T12:00:00Z'
+          routing:
+            status: ok
+            source: upstream
+            lrn: '2125550000'
+            state: NY
+            lata: '132'
+          billing:
+            billed: true
+            amountMicros: 1500
+            currency: USD
+            reason: upstream_data
+    EnrichmentLookup:
+      type: object
+      description: The answer to a combined query. A group that could not be answered carries its status and no data.
+      additionalProperties: false
+      required: [requestId, phoneNumber, region, numberType, asOf, callerName, carrier, routing, billing]
+      properties:
+        requestId:
+          $ref: '#/components/schemas/RequestIdValue'
+        phoneNumber:
+          $ref: '#/components/schemas/PhoneNumber'
+        region:
+          $ref: '#/components/schemas/Region'
+        numberType:
+          $ref: '#/components/schemas/NumberType'
+        extensionStripped:
+          $ref: '#/components/schemas/ExtensionStripped'
+        vanityConverted:
+          $ref: '#/components/schemas/VanityConverted'
+        asOf:
+          $ref: '#/components/schemas/AsOf'
+        callerName:
+          $ref: '#/components/schemas/CallerNameGroup'
+        carrier:
+          $ref: '#/components/schemas/CarrierGroup'
+        routing:
+          $ref: '#/components/schemas/RoutingGroup'
+        billing:
+          $ref: '#/components/schemas/Billing'
+      examples:
+        - requestId: RQ00000000000000000000000000000001
+          phoneNumber: '+12125550123'
+          region: US
+          numberType: mobile
+          asOf: '2026-11-01T12:00:00Z'
+          callerName:
+            status: ok
+            source: cache
+            cacheAgeSeconds: 120
+            value: EXAMPLE BUSINESS
+            available: true
+          carrier:
+            status: ok
+            source: upstream
+            ocn: '9101'
+          routing:
+            status: failed
+            source: upstream
+          billing:
+            billed: true
+            amountMicros: 3500
+            currency: USD
+            reason: combined_partial
+    Health:
+      type: object
+      description: Aggregate health response with no dependency names or diagnostic details.
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          const: ok
+          maxLength: 2
+          description: Always ok; any failure is reported as a problem response instead.
+          examples: [ok]
+      examples:
+        - status: ok
+    Problem:
+      type: object
+      description: |
+        RFC 9457 problem details. Request bodies, credentials, raw URLs, and
+        internal error messages are never included.
+      additionalProperties: false
+      required: [type, title, status, code, requestId]
+      properties:
+        type:
+          type: string
+          const: about:blank
+          maxLength: 11
+          description: Generic HTTP problem type; the title is the status phrase.
+          examples: [about:blank]
+        title:
+          type: string
+          enum: [Bad Request, Unauthorized, Payment Required, Forbidden, Not Found, Method Not Allowed, Conflict, Gone, Too Many Requests, Internal Server Error, Service Unavailable]
+          maxLength: 64
+          description: HTTP reason phrase for the status. Clients must use code, not title.
+          examples: [Service Unavailable]
+        status:
+          type: integer
+          format: int32
+          enum: [400, 401, 402, 403, 404, 405, 409, 410, 429, 500, 503]
+          minimum: 400
+          maximum: 599
+          description: The HTTP status of the response.
+          examples: [503]
+        code:
+          type: string
+          enum: [https_required, invalid_request, not_found, method_not_allowed, rate_limited, internal_error, not_ready, unauthorized, key_paused, key_expired, account_paused, account_closed, account_forbidden, address_not_allowed, spend_cap_reached, service_disabled, permission_denied, permission_escalation, account_not_active, open_subaccounts, nesting_too_deep, insufficient_balance, invalid_phone_number, unsupported_region, unsupported_number_type, reserved_number, unassigned_area_code, unavailable, upstream_unavailable, idempotency_conflict, job_limit_reached, job_not_paused, job_finished, results_expired, results_on_another_node, webhook_not_configured, product_not_enabled, opted_out, message_rejected, resend_cooldown, verification_required]
+          maxLength: 32
+          description: Machine-readable error code.
+          examples: [not_ready]
+        requestId:
+          $ref: '#/components/schemas/RequestIdValue'
+      examples:
+        - type: about:blank
+          title: Service Unavailable
+          status: 503
+          code: not_ready
+          requestId: RQ00000000000000000000000000000001
+  responses:
+    EventReceived:
+      description: Received. Any 2xx ends the attempts. Anything else, or no answer, means another attempt later.
+    JobNotFound:
+      description: No such job on this account. A job on another account, and a live job asked for with a sandbox key or the other way round, get the same response.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Not Found
+            status: 404
+            code: not_found
+            requestId: RQ00000000000000000000000000000001
+    JobConflict:
+      description: The job cannot be made (job_limit_reached, when the account has too many unfinished jobs), or this idempotency key made a job from a different request (idempotency_conflict).
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            code: idempotency_conflict
+            requestId: RQ00000000000000000000000000000001
+    JobNotPaused:
+      description: The job is not paused (job_not_paused).
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            code: job_not_paused
+            requestId: RQ00000000000000000000000000000001
+    JobFinished:
+      description: The job has already ended (job_finished).
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            code: job_finished
+            requestId: RQ00000000000000000000000000000001
+    ResultsExpired:
+      description: The results have passed their time and were removed (results_expired).
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Gone
+            status: 410
+            code: results_expired
+            requestId: RQ00000000000000000000000000000001
+    ResultsUnavailable:
+      description: 'The results could not be read right now (unavailable), or are held by the node that ran the job, which this request did not reach (results_on_another_node). Try again: a later request may reach it.'
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Service Unavailable
+            status: 503
+            code: results_on_another_node
+            requestId: RQ00000000000000000000000000000001
+    WebhookNotConfigured:
+      description: The account has no webhook URL to send to (webhook_not_configured).
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            code: webhook_not_configured
+            requestId: RQ00000000000000000000000000000001
+    JobAccepted:
+      description: 'The job. It runs in the background: poll it, or receive an event when it ends. A repeat of a request with the same idempotency key gets the same job.'
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+        Location:
+          $ref: '#/components/headers/JobLocation'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Job'
+          example:
+            id: JB00000000000000000000000000000001
+            accountId: AC00000000000000000000000000000001
+            kind: async
+            product: enrichment
+            sandbox: false
+            state: pending
+            reason: null
+            webhookUrl: null
+            totalRows: 2
+            invalidRows: 0
+            duplicateRows: 0
+            processedRows: 0
+            queries: 0
+            costMicros: 0
+            createdAt: '2026-11-01T12:00:00Z'
+            updatedAt: '2026-11-01T12:00:00Z'
+            resultsExpireAt: null
+    UploadAccepted:
+      description: 'The upload in preview. Confirm it to run it in the background. A repeat of a request with the same idempotency key gets the same upload.'
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+        Location:
+          $ref: '#/components/headers/UploadLocation'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Job'
+          example:
+            id: JB00000000000000000000000000000001
+            accountId: AC00000000000000000000000000000001
+            kind: bulk
+            product: enrichment
+            sandbox: false
+            state: preview
+            reason: null
+            webhookUrl: null
+            totalRows: 2
+            invalidRows: 0
+            duplicateRows: 0
+            processedRows: 0
+            queries: 0
+            costMicros: 5000
+            createdAt: '2026-11-01T12:00:00Z'
+            updatedAt: '2026-11-01T12:00:00Z'
+            resultsExpireAt: null
+    JobFound:
+      description: The job, as it stands.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Job'
+          example:
+            id: JB00000000000000000000000000000001
+            accountId: AC00000000000000000000000000000001
+            kind: async
+            product: enrichment
+            sandbox: false
+            state: pending
+            reason: null
+            webhookUrl: null
+            totalRows: 2
+            invalidRows: 0
+            duplicateRows: 0
+            processedRows: 0
+            queries: 0
+            costMicros: 0
+            createdAt: '2026-11-01T12:00:00Z'
+            updatedAt: '2026-11-01T12:00:00Z'
+            resultsExpireAt: null
+    JobsFound:
+      description: One page of this account's jobs.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/JobPage'
+          example:
+            jobs: []
+            nextAfter: null
+    JobResultsFound:
+      description: A page of the job rows. It is empty if none are ready yet.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/JobResults'
+          example:
+            jobId: JB00000000000000000000000000000001
+            rows: []
+            nextAfter: null
+    JobResultsDownloaded:
+      description: The job's results as CSV or XLSX.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+        Content-Type:
+          schema:
+            type: string
+            enum:
+              - text/csv
+              - application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+            maxLength: 80
+            examples: [text/csv]
+      content:
+        text/csv:
+          schema:
+            type: string
+            pattern: '^[\s\S]*$'
+            maxLength: 16777216
+          example: |
+            number,status,phoneNumber,region,numberType,asOf,billingBilled
+            +12125550100,answered,+12125550100,US,fixed_line_or_mobile,2026-11-01T12:00:00Z,true
+        application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+          schema:
+            type: string
+            pattern: '^[\s\S]*$'
+            maxLength: 16777216
+          example: PK
+    WebhookFound:
+      description: The account webhook URL.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Webhook'
+          example:
+            url: https://receiver.example/hook
+    EventQueued:
+      description: The event is queued. Its outcome shows in the delivery log.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/QueuedEvent'
+          example:
+            eventId: EV00000000000000000000000000000001
+    DeliveriesFound:
+      description: One page of this account's events.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/DeliveryPage'
+          example:
+            deliveries: []
+            nextAfter: null
+    WebhookSecret:
+      description: The account's signing secret, shown once. The stored copy is sealed and never shown again.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/WebhookSecret'
+          example:
+            secret: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    InvalidLookup:
+      description: The request was malformed (invalid_request), or the number cannot be looked up, with a code saying why. It is not billed and never reaches the upstream.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Bad Request
+            status: 400
+            code: invalid_phone_number
+            requestId: RQ00000000000000000000000000000001
+    Unauthorized:
+      description: The credentials were missing or wrong (unauthorized), or are right but the key or an account above it cannot be used, with a code saying why.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+        WWW-Authenticate:
+          $ref: '#/components/headers/WWWAuthenticate'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Unauthorized
+            status: 401
+            code: unauthorized
+            requestId: RQ00000000000000000000000000000001
+    InsufficientBalance:
+      description: The balance is at or below the lookup floor (insufficient_balance), or the account or one above it has reached its spend cap for the month (spend_cap_reached). Not billed.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Payment Required
+            status: 402
+            code: insufficient_balance
+            requestId: RQ00000000000000000000000000000001
+    Forbidden:
+      description: The account in the path is outside the key's tree or does not exist (account_forbidden), the key lacks the lookup permission (permission_denied), the key cannot be used from this address (address_not_allowed), or the account's mobile is not verified (verification_required).
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Forbidden
+            status: 403
+            code: account_forbidden
+            requestId: RQ00000000000000000000000000000001
+    ManagementForbidden:
+      description: The key cannot be used from this address (address_not_allowed). Or the account in the path is outside the key's tree or does not exist (account_forbidden). Or this key cannot do this (permission_denied) because it lacks the permission, is a sandbox key, or would be acting on its own account where that is not allowed.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Forbidden
+            status: 403
+            code: permission_denied
+            requestId: RQ00000000000000000000000000000001
+    CreateApiKeyForbidden:
+      description: As for any management request (account_forbidden, permission_denied, address_not_allowed), or the key would hold, or already holds, a permission the key making the change does not (permission_escalation).
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Forbidden
+            status: 403
+            code: permission_escalation
+            requestId: RQ00000000000000000000000000000001
+    KeyNotFound:
+      description: No such key on this account. A key on another account gets the same response.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Not Found
+            status: 404
+            code: not_found
+            requestId: RQ00000000000000000000000000000001
+    ManagementConflict:
+      description: The key has expired, so it cannot be changed (key_expired). Or the account's state does not allow this. It is closed for good (account_closed), a child can only be made under an active account (account_not_active), the accounts below it must close first (open_subaccounts), or the tree is as deep as it can be (nesting_too_deep).
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            code: open_subaccounts
+            requestId: RQ00000000000000000000000000000001
+    InvalidManagementRequest:
+      description: The request was malformed, or carried a query string or body this operation does not accept (invalid_request). Nothing changed.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Bad Request
+            status: 400
+            code: invalid_request
+            requestId: RQ00000000000000000000000000000001
+    ManagementUnavailable:
+      description: The request could not be completed right now (unavailable). A change may still have been applied, so read it back before repeating it.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Service Unavailable
+            status: 503
+            code: unavailable
+            requestId: RQ00000000000000000000000000000001
+    Done:
+      description: Done. There is nothing to return.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+    AccountFound:
+      description: The account.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Account'
+    AccountCreated:
+      description: The new account.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        Location:
+          $ref: '#/components/headers/AccountLocation'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Account'
+    AccountsFound:
+      description: One page of this account's children.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/AccountPage'
+    ApiKeyFound:
+      description: The key.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiKey'
+    ApiKeyCreated:
+      description: The new key and its secret, which cannot be shown again.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        Location:
+          $ref: '#/components/headers/ApiKeyLocation'
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CreatedApiKey'
+    ApiKeysFound:
+      description: One page of this account's keys.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiKeyPage'
+    VerificationSent:
+      description: The code was texted. Charged.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Verification'
+          example:
+            id: VF00000000000000000000000000000001
+            status: pending
+            requestId: RQ00000000000000000000000000000001
+    VerificationChecked:
+      description: The code was checked; status says how it went.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/VerificationCheck'
+          example:
+            id: VF00000000000000000000000000000001
+            status: verified
+            requestId: RQ00000000000000000000000000000001
+    InvalidVerification:
+      description: The request was malformed (invalid_request); or the number cannot be texted, with a code saying why. It is not a valid number or not in service (invalid_phone_number, unsupported_region, reserved_number, unassigned_area_code), or it is a landline, VoIP, or toll-free line (unsupported_number_type); or the carrier rejected the message (message_rejected). Only message_rejected is charged.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Bad Request
+            status: 400
+            code: invalid_phone_number
+            requestId: RQ00000000000000000000000000000001
+    VerificationUnpaid:
+      description: The account has no paid funds above its lookup floor (insufficient_balance). Free trial credit does not pay for codes. Not charged.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Payment Required
+            status: 402
+            code: insufficient_balance
+            requestId: RQ00000000000000000000000000000001
+    VerificationForbidden:
+      description: The account in the path is outside the key's tree or does not exist (account_forbidden); the key lacks the verify permission or is a sandbox key (permission_denied); the key cannot be used from this address (address_not_allowed); or the product is not turned on for the account (product_not_enabled).
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Forbidden
+            status: 403
+            code: product_not_enabled
+            requestId: RQ00000000000000000000000000000001
+    NumberOptedOut:
+      description: The number asked not to be texted (opted_out). Not charged.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            code: opted_out
+            requestId: RQ00000000000000000000000000000001
+    VerificationNotFound:
+      description: No verification has this ID for this account (not_found).
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Not Found
+            status: 404
+            code: not_found
+            requestId: RQ00000000000000000000000000000001
+    VerificationUnavailable:
+      description: Codes cannot be sent or checked right now, because texting is switched off or not set up, or a dependency failed (unavailable), or the carrier did not answer (upstream_unavailable). Not charged; retry later.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Service Unavailable
+            status: 503
+            code: unavailable
+            requestId: RQ00000000000000000000000000000001
+    LookupUnavailable:
+      description: The query could not be answered right now, because no group got an answer from the upstream (upstream_unavailable) or a dependency failed (unavailable). Not billed; retry later.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Service Unavailable
+            status: 503
+            code: upstream_unavailable
+            requestId: RQ00000000000000000000000000000001
+    Healthy:
+      description: The check passed.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Health'
+          example:
+            status: ok
+    InvalidRequest:
+      description: The request carried a query string or body, which this endpoint does not accept.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Bad Request
+            status: 400
+            code: invalid_request
+            requestId: RQ00000000000000000000000000000001
+    RateLimited:
+      description: The client network, key, or account exceeded its rate limit (rate_limited); or, for a verification code, the number, its area code, the account, or the client network reached its hourly limit (rate_limited), or the number was sent a code a moment ago (resend_cooldown). Retry after the Retry-After delay. Not billed.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Too Many Requests
+            status: 429
+            code: rate_limited
+            requestId: RQ00000000000000000000000000000001
+    NotReady:
+      description: At least one dependency is unavailable. Retry after it recovers.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Service Unavailable
+            status: 503
+            code: not_ready
+            requestId: RQ00000000000000000000000000000001
+    InternalError:
+      description: Unexpected server failure before the response began. Report the Request-Id when contacting support.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Internal Server Error
+            status: 500
+            code: internal_error
+            requestId: RQ00000000000000000000000000000001

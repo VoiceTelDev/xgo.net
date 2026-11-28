@@ -43,7 +43,7 @@ description: "Phone intelligence APIs that turn numbers into useful data. Enrich
 							<div class="trace__content">
 								<div class="trace__field">
 									<p class="trace__name">Caller name</p>
-									<p class="trace__key">caller_name.value</p>
+									<p class="trace__key">callerName.value</p>
 								</div>
 								<p class="trace__value">EXAMPLE BUSINESS</p>
 							</div>
@@ -65,7 +65,7 @@ description: "Phone intelligence APIs that turn numbers into useful data. Enrich
 									<p class="trace__name">Location Routing Number</p>
 									<p class="trace__key">routing.lrn</p>
 								</div>
-								<p class="trace__value">12125550000</p>
+								<p class="trace__value">2125550000</p>
 							</div>
 						</div>
 						<div class="trace trace--last" data-field="3">
@@ -99,7 +99,7 @@ description: "Phone intelligence APIs that turn numbers into useful data. Enrich
 			<div class="qlist">
 				<div class="qlist__row">
 					<p class="qlist__q">Who appears on the caller ID record?</p>
-					<p class="qlist__key">{{ dot() }}caller_name</p>
+					<p class="qlist__key">{{ dot() }}callerName</p>
 				</div>
 				<div class="qlist__row">
 					<p class="qlist__q">Which carrier is associated with the number?</p>
@@ -291,7 +291,7 @@ description: "Phone intelligence APIs that turn numbers into useful data. Enrich
 			<div class="mt-xs"><a class="btn btn--signal" href="/developers/">Start Building{{ arrow() }}</a></div>
 		</div>
 		<div class="pair__visual pair__visual--code">
-			{%- set code = { name: "Phone Enrichment", label: "Illustrative response" } %}
+			{%- set code = { name: "Phone Enrichment", label: "Example response" } %}
 			{%- include "partials/code-sample.njk" %}
 		</div>
 	</div>
