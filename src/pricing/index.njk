@@ -31,8 +31,8 @@ description: "Usage-based pricing for xGO phone intelligence lookups: Phone Enri
 					<p class="rate__name">{{ dot("dot--9") }}<a class="rate__link" href="/products/phone-enrichment/">Phone Enrichment</a></p>
 					<p class="rate__desc">Caller name, carrier, and routing intelligence in one lookup.</p>
 				</div>
-				<p class="rate__code">caller_name · carrier · routing</p>
-				<p class="rate__price"><span class="placeholder rate__amount">[RATE]</span><span class="rate__unit">/ lookup</span></p>
+				<p class="rate__code">{{ products.enrich.code }}</p>
+				<p class="rate__price"><span class="rate__amount">${{ products.enrich.price }}</span><span class="rate__unit">/ lookup</span></p>
 			</div>
 			{%- for key in ["cnam", "carrier", "lrn"] %}
 			<div class="rate">
@@ -41,7 +41,7 @@ description: "Usage-based pricing for xGO phone intelligence lookups: Phone Enri
 					<p class="rate__desc">{{ products[key].short }}</p>
 				</div>
 				<p class="rate__code">{{ products[key].code }}</p>
-				<p class="rate__price"><span class="placeholder rate__amount">[RATE]</span><span class="rate__unit">/ lookup</span></p>
+				<p class="rate__price"><span class="rate__amount">${{ products[key].price }}</span><span class="rate__unit">/ lookup</span></p>
 			</div>
 			{%- endfor %}
 			<div class="rate rate--tint">
