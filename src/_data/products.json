@@ -2,7 +2,7 @@
 	"enrich": {
 		"name": "Phone Enrichment",
 		"url": "/products/phone-enrichment/",
-		"code": "caller_name · carrier · routing",
+		"code": "callerName · carrier · routing",
 		"tagline": "More information from every phone number.",
 		"short": "Caller name, carrier, and routing intelligence in one lookup.",
 		"price": "0.01"
@@ -10,7 +10,7 @@
 	"cnam": {
 		"name": "Caller Name Lookup",
 		"url": "/products/caller-name-lookup/",
-		"code": "caller_name",
+		"code": "callerName",
 		"tagline": "Find the name on the caller ID record.",
 		"short": "Available caller ID name.",
 		"price": "0.0087"
