@@ -205,7 +205,9 @@ function spec() {
 
 /**
  * The spec with nothing but the named webhooks, which all send one body, as the events about one
- * kind of thing do. The body's example can carry only one of the types its schema lists.
+ * kind of thing do. The body's example can carry only one of the types its schema lists. They
+ * share their headers too: one lists the type of every event the API sends and gives one of them
+ * as its example.
  */
 function sharedBody(names) {
 	const s = spec();
@@ -220,6 +222,11 @@ function sharedBody(names) {
 			id: { type: "integer" },
 			type: { $ref: "#/components/schemas/EventType" },
 			owner: { $ref: "#/components/schemas/Id" },
+			// What the event is about has a type of its own, which is not the event's.
+			thing: {
+				type: "object",
+				properties: { type: { type: "string", enum: ["small", "large"] } },
+			},
 		},
 		examples: [{ id: 1, type: "thing.made", owner: "AC1" }],
 	};
@@ -230,6 +237,16 @@ function sharedBody(names) {
 			},
 		},
 	};
+	s.components.parameters.ThingEventType = {
+		name: "X-Thing-Event",
+		in: "header",
+		required: true,
+		schema: {
+			type: "string",
+			enum: ["other.sent", "thing.made", "thing.un-made", "thing.lost"],
+			examples: ["other.sent"],
+		},
+	};
 	s.webhooks = Object.fromEntries(
 		names.map((name) => [
 			name,
@@ -237,12 +254,25 @@ function sharedBody(names) {
 				post: {
 					summary: name,
 					tags: ["Lookups"],
+					parameters: [
+						{ $ref: "#/components/parameters/ThingEventType" },
+						{
+							name: "X-Thing-Format",
+							in: "header",
+							schema: { type: "string", enum: ["full", "short"] },
+						},
+					],
 					requestBody: { $ref: "#/components/requestBodies/ThingEvent" },
 				},
 			},
 		])
 	);
 	return s;
+}
+
+/** Each row's name with the example it shows. */
+function examples(rows) {
+	return rows.map((row) => [row.name, row.example]);
 }
 
 describe("text helpers", () => {
@@ -584,6 +614,8 @@ describe("buildReference", () => {
 			expect(event.request.sample.html, event.id).toBe(
 				highlightJson({ id: 1, type: "thing.made", owner: "AC1" })
 			);
+			// The header that lists that type shows it too, in place of its own example.
+			expect(examples(event.headers)[0], event.id).toEqual(["X-Thing-Event", "thing.made"]);
 		}
 	});
 
@@ -596,6 +628,58 @@ describe("buildReference", () => {
 		expect(lost.request.sample.html).toBe(highlightJson({ id: 1, type: "thing.lost" }));
 		expect(found.type).toBe("");
 		expect(found.request.sample.html).toBe(highlightJson({ id: 1 }));
+	});
+
+	it("shows an event's type as the example of the header and the field that carry it", () => {
+		const names = ["thingMade", "thingUnMade", "THING_LOST"];
+		const types = ["thing.made", "thing.un-made", "thing.lost"];
+		const shared = sharedBody(names);
+		const events = buildReference(shared).groups[0].events;
+
+		expect(events.map((event) => examples(event.headers))).toEqual(
+			types.map((type) => [
+				["X-Thing-Event", type],
+				["X-Thing-Format", "full"],
+			])
+		);
+		expect(events.map((event) => examples(event.request.fields))).toEqual(
+			types.map((type) => [
+				["id", ""],
+				["type", type],
+				["owner", "AC1"],
+				["thing", ""],
+				["thing.type", "small"],
+			])
+		);
+		for (const event of events) {
+			// Both rows still list every value the spec allows.
+			expect(event.headers[0].values, event.id).toEqual([
+				"other.sent",
+				"thing.made",
+				"thing.un-made",
+				"thing.lost",
+			]);
+			expect(event.request.fields[1].values, event.id).toEqual([
+				"thing.made",
+				"thing.un-made",
+				"null",
+				"thing.lost",
+			]);
+		}
+		expect(shared).toEqual(sharedBody(names));
+	});
+
+	it("leaves the rows of an event that has no type as the spec gives them", () => {
+		const untyped = sharedBody(["thingFound"]);
+		untyped.components.schemas.ThingEvent.examples = [{ id: 1 }];
+		const [found] = buildReference(untyped).groups[0].events;
+
+		expect(found.type).toBe("");
+		expect(examples(found.headers)).toEqual([
+			["X-Thing-Event", "other.sent"],
+			["X-Thing-Format", "full"],
+		]);
+		expect(examples(found.request.fields)[1]).toEqual(["type", "thing.made"]);
 	});
 
 	it("shows a given example in place of the spec's, if it fits the schema", () => {

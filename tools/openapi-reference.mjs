@@ -380,18 +380,34 @@ function eventExample(spec, name, { schema, example }) {
 }
 
 /**
+ * The rows of one of an event's tables, where each row that carries the event's type gives that
+ * type as its example. Events share the headers and the body that describe them, so the example
+ * such a row has from the spec is the type of only one of them. An event with no type leaves its
+ * rows as they are.
+ */
+function withType(rows, type, carriesType) {
+	return rows.map((row) => (type && carriesType(row) ? { ...row, example: type } : row));
+}
+
+/**
  * An event the API sends to the customer's own webhook URL. Its type is the one its example body
- * carries, so the two always agree.
+ * carries, so the two always agree. Two kinds of row carry the type and show it as their example:
+ * the body's own `type` field, and a header that names the type among the values it allows.
  */
 function eventOf(spec, name, op) {
 	const request = requestOf(spec, op.requestBody, (media) => eventExample(spec, name, media));
+	const type = request?.example?.type ?? "";
+	const headers = (op.parameters ?? []).map((node) => parameterOf(spec, node));
 	return {
 		id: kebab(name),
 		summary: op.summary,
 		description: paragraphs(op.description),
-		type: request?.example?.type ?? "",
-		headers: (op.parameters ?? []).map((node) => parameterOf(spec, node)),
-		request,
+		type,
+		headers: withType(headers, type, (header) => header.values.includes(type)),
+		request: request && {
+			...request,
+			fields: withType(request.fields, type, (field) => field.name === "type"),
+		},
 	};
 }
 
