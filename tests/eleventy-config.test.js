@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import Eleventy from "@11ty/eleventy";
-import yaml from "js-yaml";
+import { parse } from "yaml";
 import configure from "../eleventy.config.js";
+import { leaks, publicSpec } from "../tools/public-spec.mjs";
+import { RULES } from "../tools/sync-spec.mjs";
 
 const SPEC_PATH = "src/developers/openapi.yaml";
 const METHODS = ["get", "put", "post", "patch", "delete"];
@@ -81,7 +83,6 @@ describe("site build", () => {
 			"/developers/api/api-keys/",
 			"/developers/api/jobs/",
 			"/developers/api/webhooks/",
-			"/developers/api/verifications/",
 			"/pricing/",
 			"/about/",
 			"/contact/",
@@ -113,16 +114,14 @@ describe("site build", () => {
 		expect(sitemap.content).toContain("<loc>https://xgo.net/</loc>");
 		expect(sitemap.content).toContain("<loc>https://xgo.net/products/</loc>");
 		expect(sitemap.content).toContain("<loc>https://xgo.net/developers/api/</loc>");
-		expect(sitemap.content).toContain(
-			"<loc>https://xgo.net/developers/api/verifications/</loc>"
-		);
+		expect(sitemap.content).toContain("<loc>https://xgo.net/developers/api/webhooks/</loc>");
 		expect(sitemap.content).not.toContain("404.html");
 		expect(sitemap.content).not.toContain("/terms/");
 	});
 
 	it("documents every operation in the OpenAPI spec", async () => {
 		const pages = await build();
-		const spec = yaml.load(readFileSync(SPEC_PATH, "utf8"));
+		const spec = parse(readFileSync(SPEC_PATH, "utf8"));
 		const operations = Object.values(spec.paths).flatMap((item) =>
 			METHODS.filter((method) => item[method]).map((method) => item[method])
 		);
@@ -151,6 +150,25 @@ describe("site build", () => {
 		for (const code of spec.components.schemas.Problem.properties.code.enum) {
 			expect(overview.content, code).toContain(`<li><code>${code}</code></li>`);
 		}
+	});
+
+	it("publishes a spec and a reference without what the sync rules hide", async () => {
+		const pages = await build();
+		const published = readFileSync(SPEC_PATH, "utf8");
+		const reference = under(pages, "/developers/api/");
+		const shown = reference.map((p) => p.content.match(/<main[\s\S]*<\/main>/)[0]).join("\n");
+
+		expect(leaks(published, RULES)).toEqual([]);
+		// The spec keeps its own layout when it is written back, so a sync changes only what it hides.
+		expect(publicSpec(published).text).toBe(published);
+		expect(reference.length).toBeGreaterThan(5);
+		expect(pages.find((p) => p.url === "/developers/api/verifications/")).toBeUndefined();
+		expect(shown).not.toMatch(/\bverifications?\b/i);
+		expect(shown).not.toContain(">verify<");
+		// The spend cap is read with the account, and no operation here sets it.
+		expect(shown).not.toContain("billing:manage");
+		expect(shown).not.toMatch(/set an account's spend cap/i);
+		expect(shown).toContain("spendCapMicros");
 	});
 
 	it("shows each lookup with a working request and the price list's charge", async () => {

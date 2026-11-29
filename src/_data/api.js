@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import yaml from "js-yaml";
+import { parse } from "yaml";
 import {
 	buildReference,
 	exampleOf,
@@ -11,7 +11,8 @@ import {
 /**
  * The API reference, built from the published copy of the OpenAPI spec
  * (src/developers/openapi.yaml). The pages under /developers/api/ render this, so they change
- * when the spec does. What the spec does not say is kept here: which product's price each
+ * when the spec does, and they show only what that copy holds: tools/sync-spec.mjs makes it and
+ * says what it leaves out. What the spec does not say is kept here: which product's price each
  * lookup charges, what each billing reason means, and the permission the lookups need.
  */
 
@@ -130,7 +131,7 @@ function permissions(spec, operations) {
 }
 
 export default function () {
-	const spec = yaml.load(read("../developers/openapi.yaml"));
+	const spec = parse(read("../developers/openapi.yaml"));
 	const products = JSON.parse(read("./products.json"));
 	const { schemas, headers, responses } = spec.components;
 	const errorCodes = schemas.Problem.properties.code.enum;

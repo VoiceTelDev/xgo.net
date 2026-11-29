@@ -4,7 +4,7 @@ info:
   version: 0.1.0
   description: |
     Phone-intelligence API contract. This revision describes the implemented
-    operational, lookup, account management, job, webhook, and verification
+    operational, lookup, account management, job, and webhook
     endpoints; billing operations are added here before their handlers exist.
 
     The API is served only over HTTPS. The plain-HTTP port answers ACME
@@ -60,17 +60,6 @@ tags:
       base64, over the SHA-256 of the event ID, X-Xgo-Timestamp, and the body, each of
       the first two followed by a zero byte, keyed with the account's own webhook secret
       (created or rotated at POST .../webhook/secret). Reject an old timestamp.
-  - name: Verifications
-    description: |
-      One-time codes texted to a US or Canadian mobile number, so your own users
-      can prove they hold it. A code is six digits, lasts a few minutes, and
-      allows a few wrong tries; the operator sets each. Only the registered
-      message is sent, never free text. An owner turns the product on for the
-      account in the dashboard, after verifying the account's own mobile number
-      and completing a payment. Each code is charged when it is submitted,
-      whether the carrier accepts it or rejects it, and only from paid funds,
-      never from free trial credit. A sandbox key can neither send nor check
-      codes. Codes are not sent over MCP.
 paths:
   /healthz:
     get:
@@ -305,40 +294,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/ManagementForbidden'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/ManagementUnavailable'
-    patch:
-      operationId: updateAccount
-      summary: Set an account's spend cap
-      description: |
-        Sets the most this account and everything under it may spend in a calendar month,
-        UTC. A query is refused with spend_cap_reached once the account, or any account
-        above it, has reached its cap. Spend lags by a few seconds, so an account can
-        briefly overspend. A cap is set from above, so a key can set it only on an account
-        below its own, unless its own is at the top of the tree.
-      tags: [Accounts]
-      x-required-permission: billing:manage
-      security:
-        - apiKeyBearer: []
-      parameters:
-        - $ref: '#/components/parameters/AccountId'
-      requestBody:
-        $ref: '#/components/requestBodies/UpdateAccount'
-      responses:
-        '200':
-          $ref: '#/components/responses/AccountFound'
-        '400':
-          $ref: '#/components/responses/InvalidManagementRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/ManagementForbidden'
-        '409':
-          $ref: '#/components/responses/ManagementConflict'
         '429':
           $ref: '#/components/responses/RateLimited'
         '500':
@@ -1216,82 +1171,6 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ManagementUnavailable'
-  /v1/accounts/{account_id}/verifications:
-    post:
-      operationId: sendVerification
-      summary: Text a verification code
-      description: |
-        Texts a new code to the number in the body and returns the
-        verification's ID, which a check names. A new code to the same number
-        from the same account closes the one before it. The number must be a
-        mobile line: landline, VoIP, and toll-free numbers are refused, as are
-        numbers not in service and numbers that have opted out. Limits on each
-        number, area code, account, and client network bound how many codes go
-        out, and a number must wait a little between codes. Charged when
-        submitted, including a code the carrier rejects (message_rejected).
-      tags: [Verifications]
-      x-required-permission: verify
-      security:
-        - apiKeyBearer: []
-      parameters:
-        - $ref: '#/components/parameters/AccountId'
-      requestBody:
-        $ref: '#/components/requestBodies/SendVerification'
-      responses:
-        '201':
-          $ref: '#/components/responses/VerificationSent'
-        '400':
-          $ref: '#/components/responses/InvalidVerification'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '402':
-          $ref: '#/components/responses/VerificationUnpaid'
-        '403':
-          $ref: '#/components/responses/VerificationForbidden'
-        '409':
-          $ref: '#/components/responses/NumberOptedOut'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/VerificationUnavailable'
-  /v1/accounts/{account_id}/verifications/{verification_id}/check:
-    post:
-      operationId: checkVerification
-      summary: Check a verification code
-      description: |
-        Checks the code your user entered against the verification. A right
-        code verifies it and uses it up, so it cannot be checked again. A wrong
-        code counts as a try, and too many close the verification. The answer
-        says which; a closed verification needs a new code. Only the account
-        that sent a code can check it. Not charged.
-      tags: [Verifications]
-      x-required-permission: verify
-      security:
-        - apiKeyBearer: []
-      parameters:
-        - $ref: '#/components/parameters/AccountId'
-        - $ref: '#/components/parameters/VerificationId'
-      requestBody:
-        $ref: '#/components/requestBodies/CheckVerification'
-      responses:
-        '200':
-          $ref: '#/components/responses/VerificationChecked'
-        '400':
-          $ref: '#/components/responses/InvalidVerification'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/VerificationForbidden'
-        '404':
-          $ref: '#/components/responses/VerificationNotFound'
-        '429':
-          $ref: '#/components/responses/RateLimited'
-        '500':
-          $ref: '#/components/responses/InternalError'
-        '503':
-          $ref: '#/components/responses/VerificationUnavailable'
 webhooks:
   jobCompleted:
     post:
@@ -1373,38 +1252,6 @@ webhooks:
       responses:
         '200':
           $ref: '#/components/responses/EventReceived'
-  verificationDelivered:
-    post:
-      operationId: receiveVerificationDelivered
-      summary: A verification code was delivered
-      description: Sent when the carrier reports that a verification code was delivered to the number it was sent to.
-      tags: [Webhooks]
-      parameters:
-        - $ref: '#/components/parameters/EventIdHeader'
-        - $ref: '#/components/parameters/EventTypeHeader'
-        - $ref: '#/components/parameters/EventTimestampHeader'
-        - $ref: '#/components/parameters/EventSignatureHeader'
-      requestBody:
-        $ref: '#/components/requestBodies/VerificationDelivery'
-      responses:
-        '200':
-          $ref: '#/components/responses/EventReceived'
-  verificationFailed:
-    post:
-      operationId: receiveVerificationFailed
-      summary: A verification code was not delivered
-      description: Sent when the carrier reports that a verification code could not be delivered to the number it was sent to.
-      tags: [Webhooks]
-      parameters:
-        - $ref: '#/components/parameters/EventIdHeader'
-        - $ref: '#/components/parameters/EventTypeHeader'
-        - $ref: '#/components/parameters/EventTimestampHeader'
-        - $ref: '#/components/parameters/EventSignatureHeader'
-      requestBody:
-        $ref: '#/components/requestBodies/VerificationDelivery'
-      responses:
-        '200':
-          $ref: '#/components/responses/EventReceived'
 components:
   securitySchemes:
     apiKeyBearer:
@@ -1423,13 +1270,6 @@ components:
         discover which accounts exist.
       schema:
         $ref: '#/components/schemas/AccountIdValue'
-    VerificationId:
-      name: verification_id
-      in: path
-      required: true
-      description: A verification this account sent. One sent by any other account gets the same 404 as one that does not exist.
-      schema:
-        $ref: '#/components/schemas/VerificationIdValue'
     KeyId:
       name: key_id
       in: path
@@ -1528,7 +1368,7 @@ components:
       description: The event's type.
       schema:
         type: string
-        enum: [job.completed, job.failed, job.paused, job.expired, webhook.test, verification.delivered, verification.failed]
+        enum: [job.completed, job.failed, job.paused, job.expired, webhook.test]
         maxLength: 32
         description: One of the event types.
         examples: [job.completed]
@@ -1567,13 +1407,6 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/JobEvent'
-    VerificationDelivery:
-      required: true
-      description: The event. It never holds the phone number.
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/VerificationDeliveryEvent'
     CreateJob:
       required: true
       description: The numbers to look up.
@@ -1622,27 +1455,6 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/UpdateApiKeyRequest'
-    UpdateAccount:
-      required: true
-      description: The account's new spend cap.
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/UpdateAccountRequest'
-    SendVerification:
-      required: true
-      description: The number to text a code to.
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/SendVerificationRequest'
-    CheckVerification:
-      required: true
-      description: The code your user entered.
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/CheckVerificationRequest'
     Lookup:
       required: true
       description: The number to look up.
@@ -1778,10 +1590,10 @@ components:
       examples: ['2026-11-01T12:00:00Z']
     Permission:
       type: string
-      enum: [lookup, jobs, bulk, verify, 'account:read', 'keys:manage', 'webhooks:manage', 'subaccounts:manage', 'users:manage', 'billing:manage']
+      enum: [lookup, jobs, bulk, 'account:read', 'keys:manage', 'webhooks:manage', 'subaccounts:manage', 'users:manage']
       maxLength: 32
       description: |
-        One right a key can hold. lookup, jobs, bulk, and verify use the product; the
+        One right a key can hold. lookup, jobs, and bulk use the product; the
         rest manage the account.
       examples: [lookup]
     PermissionSet:
@@ -2070,16 +1882,6 @@ components:
           $ref: '#/components/schemas/IpAllowlist'
       examples:
         - ipAllowlist: [192.0.2.0/24]
-    UpdateAccountRequest:
-      type: object
-      description: The account's spend cap.
-      additionalProperties: false
-      required: [spendCapMicros]
-      properties:
-        spendCapMicros:
-          $ref: '#/components/schemas/SpendCap'
-      examples:
-        - spendCapMicros: 50000000
     JobIdValue:
       type: string
       minLength: 34
@@ -2092,7 +1894,7 @@ components:
       minLength: 34
       maxLength: 128
       pattern: '^EV[0-9a-f]{32}((\.[0-9]+\.[a-z]+)|\.(delivered|failed))?$'
-      description: EV followed by 32 lowercase hex characters, and for a job's event the moment and the state it reports, or for a verification's delivery the outcome.
+      description: EV followed by 32 lowercase hex characters, and for a job's event the moment and the state it reports.
       examples: [EV00000000000000000000000000000001]
     Product:
       type: string
@@ -2594,39 +2396,6 @@ components:
             queries: 2
             costMicros: 5000
             reason: null
-    VerificationDeliveryEvent:
-      type: object
-      description: What a verification delivery event carries. It never holds a phone number.
-      additionalProperties: false
-      required: [id, type, accountId, createdAt, verification]
-      properties:
-        id:
-          $ref: '#/components/schemas/EventIdValue'
-        type:
-          type: string
-          enum: [verification.delivered, verification.failed]
-          maxLength: 32
-          description: Whether the code was delivered.
-          examples: [verification.delivered]
-        accountId:
-          $ref: '#/components/schemas/AccountIdValue'
-        createdAt:
-          $ref: '#/components/schemas/Timestamp'
-        verification:
-          type: object
-          description: The verification the report is about.
-          additionalProperties: false
-          required: [id]
-          properties:
-            id:
-              $ref: '#/components/schemas/VerificationIdValue'
-      examples:
-        - id: EV00000000000000000000000000000001.delivered
-          type: verification.delivered
-          accountId: AC00000000000000000000000000000001
-          createdAt: '2026-11-01T12:00:00Z'
-          verification:
-            id: VF00000000000000000000000000000001
     LookupRequest:
       type: object
       description: A lookup query.
@@ -2644,91 +2413,6 @@ components:
           examples: ['+12125550123']
       examples:
         - phoneNumber: '(212) 555-0123'
-    VerificationIdValue:
-      type: string
-      minLength: 34
-      maxLength: 34
-      pattern: '^VF[0-9a-f]{32}$'
-      description: VF followed by 128 random bits in lowercase hex.
-      examples: [VF00000000000000000000000000000001]
-    SendVerificationRequest:
-      type: object
-      description: A code to send.
-      additionalProperties: false
-      required: [phoneNumber]
-      properties:
-        phoneNumber:
-          type: string
-          minLength: 1
-          maxLength: 64
-          pattern: '^[^\x00-\x1f]+$'
-          description: |
-            A US or Canadian mobile number in any common format. Parentheses,
-            dashes, dots, spaces, and a leading 1, +1, or 011 are accepted.
-          examples: ['+12125550234']
-      examples:
-        - phoneNumber: '(212) 555-0234'
-    CheckVerificationRequest:
-      type: object
-      description: A code to check.
-      additionalProperties: false
-      required: [code]
-      properties:
-        code:
-          type: string
-          minLength: 6
-          maxLength: 6
-          pattern: '^[0-9]{6}$'
-          description: The six digits your user entered.
-          examples: ['123456']
-      examples:
-        - code: '123456'
-    Verification:
-      type: object
-      description: A code that was sent and can now be checked.
-      additionalProperties: false
-      required: [id, status, requestId]
-      properties:
-        id:
-          $ref: '#/components/schemas/VerificationIdValue'
-        status:
-          type: string
-          const: pending
-          maxLength: 7
-          description: Always pending, until a check.
-          examples: [pending]
-        requestId:
-          $ref: '#/components/schemas/RequestIdValue'
-      examples:
-        - id: VF00000000000000000000000000000001
-          status: pending
-          requestId: RQ00000000000000000000000000000001
-    VerificationCheck:
-      type: object
-      description: How a check went.
-      additionalProperties: false
-      required: [id, status, requestId]
-      properties:
-        id:
-          $ref: '#/components/schemas/VerificationIdValue'
-        status:
-          type: string
-          enum: [verified, incorrect, expired, too_many_attempts, closed]
-          maxLength: 17
-          description: |
-            verified: the code was right, and is now used up. incorrect: the
-            code was wrong; the try counted, and another may follow. expired,
-            too_many_attempts, and closed: the verification can no longer be
-            checked, because its time ran out, it had too many wrong tries, or it
-            was already verified, replaced by a newer code, or never delivered.
-            Send a new code.
-          examples: [verified]
-        requestId:
-          $ref: '#/components/schemas/RequestIdValue'
-      examples:
-        - id: VF00000000000000000000000000000001
-          status: verified
-          requestId: RQ00000000000000000000000000000001
     GroupStatus:
       type: string
       enum: [ok, no_data, not_in_service, inconclusive, failed]
@@ -3126,7 +2810,7 @@ components:
           examples: [503]
         code:
           type: string
-          enum: [https_required, invalid_request, not_found, method_not_allowed, rate_limited, internal_error, not_ready, unauthorized, key_paused, key_expired, account_paused, account_closed, account_forbidden, address_not_allowed, spend_cap_reached, service_disabled, permission_denied, permission_escalation, account_not_active, open_subaccounts, nesting_too_deep, insufficient_balance, invalid_phone_number, unsupported_region, unsupported_number_type, reserved_number, unassigned_area_code, unavailable, upstream_unavailable, idempotency_conflict, job_limit_reached, job_not_paused, job_finished, results_expired, results_on_another_node, webhook_not_configured, product_not_enabled, opted_out, message_rejected, resend_cooldown, verification_required]
+          enum: [https_required, invalid_request, not_found, method_not_allowed, rate_limited, internal_error, not_ready, unauthorized, key_paused, key_expired, account_paused, account_closed, account_forbidden, address_not_allowed, spend_cap_reached, service_disabled, permission_denied, permission_escalation, account_not_active, open_subaccounts, nesting_too_deep, insufficient_balance, invalid_phone_number, unsupported_region, unsupported_number_type, reserved_number, unassigned_area_code, unavailable, upstream_unavailable, idempotency_conflict, job_limit_reached, job_not_paused, job_finished, results_expired, results_on_another_node, webhook_not_configured, verification_required]
           maxLength: 32
           description: Machine-readable error code.
           examples: [not_ready]
@@ -3850,170 +3534,6 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ApiKeyPage'
-    VerificationSent:
-      description: The code was texted. Charged.
-      headers:
-        Request-Id:
-          $ref: '#/components/headers/RequestId'
-        RateLimit-Limit:
-          $ref: '#/components/headers/RateLimitLimit'
-        RateLimit-Remaining:
-          $ref: '#/components/headers/RateLimitRemaining'
-        RateLimit-Reset:
-          $ref: '#/components/headers/RateLimitReset'
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/Verification'
-          example:
-            id: VF00000000000000000000000000000001
-            status: pending
-            requestId: RQ00000000000000000000000000000001
-    VerificationChecked:
-      description: The code was checked; status says how it went.
-      headers:
-        Request-Id:
-          $ref: '#/components/headers/RequestId'
-        RateLimit-Limit:
-          $ref: '#/components/headers/RateLimitLimit'
-        RateLimit-Remaining:
-          $ref: '#/components/headers/RateLimitRemaining'
-        RateLimit-Reset:
-          $ref: '#/components/headers/RateLimitReset'
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/VerificationCheck'
-          example:
-            id: VF00000000000000000000000000000001
-            status: verified
-            requestId: RQ00000000000000000000000000000001
-    InvalidVerification:
-      description: The request was malformed (invalid_request); or the number cannot be texted, with a code saying why. It is not a valid number or not in service (invalid_phone_number, unsupported_region, reserved_number, unassigned_area_code), or it is a landline, VoIP, or toll-free line (unsupported_number_type); or the carrier rejected the message (message_rejected). Only message_rejected is charged.
-      headers:
-        Request-Id:
-          $ref: '#/components/headers/RequestId'
-        RateLimit-Limit:
-          $ref: '#/components/headers/RateLimitLimit'
-        RateLimit-Remaining:
-          $ref: '#/components/headers/RateLimitRemaining'
-        RateLimit-Reset:
-          $ref: '#/components/headers/RateLimitReset'
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
-          example:
-            type: about:blank
-            title: Bad Request
-            status: 400
-            code: invalid_phone_number
-            requestId: RQ00000000000000000000000000000001
-    VerificationUnpaid:
-      description: The account has no paid funds above its lookup floor (insufficient_balance). Free trial credit does not pay for codes. Not charged.
-      headers:
-        Request-Id:
-          $ref: '#/components/headers/RequestId'
-        RateLimit-Limit:
-          $ref: '#/components/headers/RateLimitLimit'
-        RateLimit-Remaining:
-          $ref: '#/components/headers/RateLimitRemaining'
-        RateLimit-Reset:
-          $ref: '#/components/headers/RateLimitReset'
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
-          example:
-            type: about:blank
-            title: Payment Required
-            status: 402
-            code: insufficient_balance
-            requestId: RQ00000000000000000000000000000001
-    VerificationForbidden:
-      description: The account in the path is outside the key's tree or does not exist (account_forbidden); the key lacks the verify permission or is a sandbox key (permission_denied); the key cannot be used from this address (address_not_allowed); or the product is not turned on for the account (product_not_enabled).
-      headers:
-        Request-Id:
-          $ref: '#/components/headers/RequestId'
-        RateLimit-Limit:
-          $ref: '#/components/headers/RateLimitLimit'
-        RateLimit-Remaining:
-          $ref: '#/components/headers/RateLimitRemaining'
-        RateLimit-Reset:
-          $ref: '#/components/headers/RateLimitReset'
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
-          example:
-            type: about:blank
-            title: Forbidden
-            status: 403
-            code: product_not_enabled
-            requestId: RQ00000000000000000000000000000001
-    NumberOptedOut:
-      description: The number asked not to be texted (opted_out). Not charged.
-      headers:
-        Request-Id:
-          $ref: '#/components/headers/RequestId'
-        RateLimit-Limit:
-          $ref: '#/components/headers/RateLimitLimit'
-        RateLimit-Remaining:
-          $ref: '#/components/headers/RateLimitRemaining'
-        RateLimit-Reset:
-          $ref: '#/components/headers/RateLimitReset'
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
-          example:
-            type: about:blank
-            title: Conflict
-            status: 409
-            code: opted_out
-            requestId: RQ00000000000000000000000000000001
-    VerificationNotFound:
-      description: No verification has this ID for this account (not_found).
-      headers:
-        Request-Id:
-          $ref: '#/components/headers/RequestId'
-        RateLimit-Limit:
-          $ref: '#/components/headers/RateLimitLimit'
-        RateLimit-Remaining:
-          $ref: '#/components/headers/RateLimitRemaining'
-        RateLimit-Reset:
-          $ref: '#/components/headers/RateLimitReset'
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
-          example:
-            type: about:blank
-            title: Not Found
-            status: 404
-            code: not_found
-            requestId: RQ00000000000000000000000000000001
-    VerificationUnavailable:
-      description: Codes cannot be sent or checked right now, because texting is switched off or not set up, or a dependency failed (unavailable), or the carrier did not answer (upstream_unavailable). Not charged; retry later.
-      headers:
-        Request-Id:
-          $ref: '#/components/headers/RequestId'
-        RateLimit-Limit:
-          $ref: '#/components/headers/RateLimitLimit'
-        RateLimit-Remaining:
-          $ref: '#/components/headers/RateLimitRemaining'
-        RateLimit-Reset:
-          $ref: '#/components/headers/RateLimitReset'
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
-          example:
-            type: about:blank
-            title: Service Unavailable
-            status: 503
-            code: unavailable
-            requestId: RQ00000000000000000000000000000001
     LookupUnavailable:
       description: The query could not be answered right now, because no group got an answer from the upstream (upstream_unavailable) or a dependency failed (unavailable). Not billed; retry later.
       headers:
@@ -4074,7 +3594,7 @@ components:
             code: invalid_request
             requestId: RQ00000000000000000000000000000001
     RateLimited:
-      description: The client network, key, or account exceeded its rate limit (rate_limited); or, for a verification code, the number, its area code, the account, or the client network reached its hourly limit (rate_limited), or the number was sent a code a moment ago (resend_cooldown). Retry after the Retry-After delay. Not billed.
+      description: The client network, key, or account exceeded its rate limit (rate_limited). Retry after the Retry-After delay. Not billed.
       headers:
         Request-Id:
           $ref: '#/components/headers/RequestId'
