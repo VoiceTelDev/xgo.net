@@ -30,7 +30,7 @@ src/
   _data/products.json        Product names, URLs, field codes, and taglines used across pages
   _data/build.js             Commit hash for cache-busting asset URLs, current year
   _data/api.js               The API reference's data, built from the OpenAPI spec
-  developers/openapi.yaml    The OpenAPI spec, published as it is at /developers/openapi.yaml
+  developers/openapi.yaml    The public copy of the OpenAPI spec, published at /developers/openapi.yaml
   developers/api/            The API reference: index.njk (overview) and group.njk (one page per tag)
   _includes/layouts/base.njk Document shell: metadata, Open Graph, icons, header, footer
   _includes/partials/        header, footer, logo, symbol, crumbs, cta-card, related, code-sample, macros, api-macros
@@ -41,6 +41,8 @@ src/
 tests/                       Vitest build tests and unit tests
 tools/lint-html.mjs          html-validate over the built site
 tools/openapi-reference.mjs  Turns an OpenAPI document into the reference pages' data
+tools/public-spec.mjs        Makes a public copy of an OpenAPI document, without what a set of rules hides
+tools/sync-spec.mjs          Makes developers/openapi.yaml from the API's own spec, and holds those rules
 ```
 
 ### Design system
@@ -51,14 +53,16 @@ Status language is deliberate: GhostVerify is always "Coming soon" or "In develo
 
 ## API reference
 
-`/developers/api/` is generated from `src/developers/openapi.yaml`, a copy of `api/openapi.yaml` in the API's own repository. Nothing about an operation is written by hand: its parameters, fields, errors, and examples all come from the spec. To publish a new version of the API, copy the spec over and rebuild:
+`/developers/api/` is generated from `src/developers/openapi.yaml`, the public copy of `api/openapi.yaml` in the API's own repository. Nothing about an operation is written by hand: its parameters, fields, errors, and examples all come from the spec. To publish a new version of the API, make the copy again and rebuild:
 
 ```bash
-cp ../api.xgo.net/api/openapi.yaml src/developers/openapi.yaml
+npm run sync-spec
 npm run quality
 ```
 
-The copy is published byte for byte, so it is excluded from Prettier. `src/_data/api.js` holds the few things the spec does not say: which product's price each lookup example charges (from `products.json`), what each billing reason and group status means, and the permission the lookups need. A reason or status the spec adds fails the build until it is described there.
+`npm run sync-spec` reads `../api.xgo.net/api/openapi.yaml`, or the path given after `--`. Do not copy the spec over by hand. The public copy leaves out what `RULES` in `tools/sync-spec.mjs` names, and is otherwise the source line for line. The pages are built from the copy, so what a rule hides is gone from the spec file and from the pages alike. A rule that no longer fits the source stops the sync, and so does a line that still mentions something hidden, so a changed spec cannot publish it by accident. A test holds the committed copy to the same rules. To publish something that is left out, remove its rules and sync again.
+
+The copy is published as it is, so it is excluded from Prettier. `src/_data/api.js` holds the few things the spec does not say: which product's price each lookup example charges (from `products.json`), what each billing reason and group status means, and the permission the lookups need. A reason or status the spec adds fails the build until it is described there.
 
 ## Forms
 

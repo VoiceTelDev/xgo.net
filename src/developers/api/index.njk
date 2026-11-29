@@ -71,7 +71,7 @@ description: "Reference for the xGO API: authentication, phone number formats, b
 					<h2 id="authentication-title" class="h3 api-entry__title">Authentication</h2>
 					<p class="text-sm">Send the API key as a Bearer token on every request: <code>Authorization: Bearer KEY_ID.SECRET</code>. The API answers over HTTPS only.</p>
 					<p class="text-sm">The account ID goes in the path. A key works on its own account and on the accounts below it. An account outside the key's reach and an account that does not exist get the same <code>403</code>.</p>
-					<p class="text-sm">A live key's ID starts with <code>XK</code> and a sandbox key's with <code>XS</code>. A sandbox key returns sample data, is never charged, and cannot manage the account or send verification codes.</p>
+					<p class="text-sm">A live key's ID starts with <code>XK</code> and a sandbox key's with <code>XS</code>. A sandbox key returns sample data, is never charged, and cannot manage the account.</p>
 					<h3 class="label api-entry__heading">Permissions</h3>
 					<p class="api-entry__note">A key holds one or more permissions and can do nothing outside them.</p>
 					<div class="table-card api-fields">
