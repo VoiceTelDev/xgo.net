@@ -203,6 +203,78 @@ function spec() {
 	};
 }
 
+/**
+ * The spec with nothing but the named webhooks, which all send one body, as the events about one
+ * kind of thing do. The body's example can carry only one of the types its schema lists. They
+ * share their headers too: one lists the type of every event the API sends and gives one of them
+ * as its example.
+ */
+function sharedBody(names) {
+	const s = spec();
+	s.components.schemas.EventType = {
+		type: ["string", "null"],
+		// A value that is not text is no webhook's type, and is passed over.
+		enum: ["thing.made", "thing.un-made", null, "thing.lost"],
+	};
+	s.components.schemas.ThingEvent = {
+		type: "object",
+		properties: {
+			id: { type: "integer" },
+			type: { $ref: "#/components/schemas/EventType" },
+			owner: { $ref: "#/components/schemas/Id" },
+			// What the event is about has a type of its own, which is not the event's.
+			thing: {
+				type: "object",
+				properties: { type: { type: "string", enum: ["small", "large"] } },
+			},
+		},
+		examples: [{ id: 1, type: "thing.made", owner: "AC1" }],
+	};
+	s.components.requestBodies = {
+		ThingEvent: {
+			content: {
+				"application/json": { schema: { $ref: "#/components/schemas/ThingEvent" } },
+			},
+		},
+	};
+	s.components.parameters.ThingEventType = {
+		name: "X-Thing-Event",
+		in: "header",
+		required: true,
+		schema: {
+			type: "string",
+			enum: ["other.sent", "thing.made", "thing.un-made", "thing.lost"],
+			examples: ["other.sent"],
+		},
+	};
+	s.webhooks = Object.fromEntries(
+		names.map((name) => [
+			name,
+			{
+				post: {
+					summary: name,
+					tags: ["Lookups"],
+					parameters: [
+						{ $ref: "#/components/parameters/ThingEventType" },
+						{
+							name: "X-Thing-Format",
+							in: "header",
+							schema: { type: "string", enum: ["full", "short"] },
+						},
+					],
+					requestBody: { $ref: "#/components/requestBodies/ThingEvent" },
+				},
+			},
+		])
+	);
+	return s;
+}
+
+/** Each row's name with the example it shows. */
+function examples(rows) {
+	return rows.map((row) => [row.name, row.example]);
+}
+
 describe("text helpers", () => {
 	it("turns names into slugs", () => {
 		expect(kebab("lookupCallerName")).toBe("lookup-caller-name");
@@ -513,6 +585,101 @@ describe("buildReference", () => {
 		expect(ping).toMatchObject({ type: "", headers: [], request: null });
 		expect(bare.type).toBe("");
 		expect(bare.request.sample.html).toBe('<span class="tl">null</span>');
+	});
+
+	it("gives each event that shares a body the type its webhook is named for", () => {
+		const shared = sharedBody(["thingMade", "thingUnMade", "THING_LOST"]);
+		const events = buildReference(shared).groups[0].events;
+
+		expect(events.map((event) => [event.id, event.type])).toEqual([
+			["thing-made", "thing.made"],
+			["thing-un-made", "thing.un-made"],
+			["thing-lost", "thing.lost"],
+		]);
+		for (const event of events) {
+			// The sample body carries the same type, where the example had it.
+			expect(event.request.sample.html).toBe(
+				highlightJson({ id: 1, type: event.type, owner: "AC1" })
+			);
+		}
+		expect(shared.components.schemas.ThingEvent.examples).toEqual([
+			{ id: 1, type: "thing.made", owner: "AC1" },
+		]);
+	});
+
+	it("keeps the example's own type when no type has the letters of the webhook's name", () => {
+		const names = ["thingFound", "thingLos", "thingLostAgain", "aThingLost"];
+		for (const event of buildReference(sharedBody(names)).groups[0].events) {
+			expect(event.type, event.id).toBe("thing.made");
+			expect(event.request.sample.html, event.id).toBe(
+				highlightJson({ id: 1, type: "thing.made", owner: "AC1" })
+			);
+			// The header that lists that type shows it too, in place of its own example.
+			expect(examples(event.headers)[0], event.id).toEqual(["X-Thing-Event", "thing.made"]);
+		}
+	});
+
+	it("puts an event's type in a sample body whose example left it out", () => {
+		const untyped = sharedBody(["thingLost", "thingFound"]);
+		untyped.components.schemas.ThingEvent.examples = [{ id: 1 }];
+		const [lost, found] = buildReference(untyped).groups[0].events;
+
+		expect(lost.type).toBe("thing.lost");
+		expect(lost.request.sample.html).toBe(highlightJson({ id: 1, type: "thing.lost" }));
+		expect(found.type).toBe("");
+		expect(found.request.sample.html).toBe(highlightJson({ id: 1 }));
+	});
+
+	it("shows an event's type as the example of the header and the field that carry it", () => {
+		const names = ["thingMade", "thingUnMade", "THING_LOST"];
+		const types = ["thing.made", "thing.un-made", "thing.lost"];
+		const shared = sharedBody(names);
+		const events = buildReference(shared).groups[0].events;
+
+		expect(events.map((event) => examples(event.headers))).toEqual(
+			types.map((type) => [
+				["X-Thing-Event", type],
+				["X-Thing-Format", "full"],
+			])
+		);
+		expect(events.map((event) => examples(event.request.fields))).toEqual(
+			types.map((type) => [
+				["id", ""],
+				["type", type],
+				["owner", "AC1"],
+				["thing", ""],
+				["thing.type", "small"],
+			])
+		);
+		for (const event of events) {
+			// Both rows still list every value the spec allows.
+			expect(event.headers[0].values, event.id).toEqual([
+				"other.sent",
+				"thing.made",
+				"thing.un-made",
+				"thing.lost",
+			]);
+			expect(event.request.fields[1].values, event.id).toEqual([
+				"thing.made",
+				"thing.un-made",
+				"null",
+				"thing.lost",
+			]);
+		}
+		expect(shared).toEqual(sharedBody(names));
+	});
+
+	it("leaves the rows of an event that has no type as the spec gives them", () => {
+		const untyped = sharedBody(["thingFound"]);
+		untyped.components.schemas.ThingEvent.examples = [{ id: 1 }];
+		const [found] = buildReference(untyped).groups[0].events;
+
+		expect(found.type).toBe("");
+		expect(examples(found.headers)).toEqual([
+			["X-Thing-Event", "other.sent"],
+			["X-Thing-Format", "full"],
+		]);
+		expect(examples(found.request.fields)[1]).toEqual(["type", "thing.made"]);
 	});
 
 	it("shows a given example in place of the spec's, if it fits the schema", () => {

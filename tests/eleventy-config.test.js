@@ -196,6 +196,43 @@ describe("site build", () => {
 		expect(text).toContain('"reason": "combined_answered"');
 	});
 
+	it("shows every event on the Webhooks page with a type of its own", async () => {
+		const pages = await build();
+		const webhooks = pages.find((p) => p.url === "/developers/api/webhooks/").content;
+		const events = webhooks.match(/<article id="event-/g) ?? [];
+		const types = [
+			...webhooks.matchAll(/--event">Event<\/span><code class="api-entry__path">([^<]+)</g),
+		].map((match) => match[1]);
+
+		expect(events.length).toBeGreaterThan(0);
+		expect(new Set(types).size, types.join(", ")).toBe(events.length);
+	});
+
+	it("shows each event's type as the example in its tables on the Webhooks page", async () => {
+		const pages = await build();
+		const webhooks = pages.find((p) => p.url === "/developers/api/webhooks/").content;
+		const events = webhooks
+			.split('<article id="event-')
+			.slice(1)
+			.map((rest) => rest.slice(0, rest.indexOf("</article>")))
+			.map((html) => ({
+				type: html.match(
+					/--event">Event<\/span><code class="api-entry__path">([^<]+)</
+				)?.[1],
+				examples: [...html.matchAll(/Example <code>([^<]+)<\/code>/g)].map(
+					(match) => match[1]
+				),
+			}));
+		const types = events.map((event) => event.type);
+
+		expect(events.length).toBeGreaterThan(0);
+		for (const event of events) {
+			// Of the examples in the event's tables, the ones that are the type of an event.
+			const shown = event.examples.filter((example) => types.includes(example));
+			expect([...new Set(shown)], event.type).toEqual([event.type]);
+		}
+	});
+
 	it("stages the site behind the coming-soon page when XGO_STAGING=1", async () => {
 		process.env.XGO_STAGING = "1";
 		try {

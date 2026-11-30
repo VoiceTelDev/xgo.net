@@ -236,20 +236,25 @@ function parameterOf(spec, node) {
 	return { ...row(spec, p.name, schema, p.required === true, p.description), in: p.in };
 }
 
-function requestOf(spec, node) {
+/**
+ * A request body. `exampleFor` picks the example to show from the body's first media type; left
+ * out, it is that media type's own.
+ */
+function requestOf(spec, node, exampleFor = (media) => media.example) {
 	if (!node) {
 		return null;
 	}
 	const body = resolve(spec, node);
 	const media = firstMedia(spec, body.content);
+	const example = exampleFor(media);
 	return {
 		required: body.required === true,
 		description: rich(body.description),
 		contentType: media.contentType,
 		contentTypes: Object.keys(body.content),
 		fields: fieldsOf(spec, media.schema),
-		example: media.example,
-		sample: sample(media.contentType, media.example),
+		example,
+		sample: sample(media.contentType, example),
 	};
 }
 
@@ -354,16 +359,55 @@ function operationOf(spec, server, path, method, op, options) {
 	return { ...operation, curl: curlOf(server, operation) };
 }
 
-/** An event the API sends to the customer's own webhook URL. */
+/** A name's letters alone, in lower case: "jobFailed" and "job.failed" are both "jobfailed". */
+function letters(name) {
+	return String(name)
+		.replace(/[^a-z]/gi, "")
+		.toLowerCase();
+}
+
+/**
+ * The example body of the event one webhook sends. Webhooks that share a body share its example,
+ * and that example can name the type of only one of them. The body's schema lists the types in
+ * the enum of its `type` property, and a webhook is named for the type it sends, so the example
+ * is given the type that has the letters of the webhook's name: "jobFailed" sends "job.failed".
+ * When no type has them, the example is left as it is.
+ */
+function eventExample(spec, name, { schema, example }) {
+	const types = resolve(spec, resolve(spec, schema).properties?.type ?? {}).enum ?? [];
+	const type = types.find((candidate) => letters(candidate) === letters(name));
+	return type === undefined ? example : { ...example, type };
+}
+
+/**
+ * The rows of one of an event's tables, where each row that carries the event's type gives that
+ * type as its example. Events share the headers and the body that describe them, so the example
+ * such a row has from the spec is the type of only one of them. An event with no type leaves its
+ * rows as they are.
+ */
+function withType(rows, type, carriesType) {
+	return rows.map((row) => (type && carriesType(row) ? { ...row, example: type } : row));
+}
+
+/**
+ * An event the API sends to the customer's own webhook URL. Its type is the one its example body
+ * carries, so the two always agree. Two kinds of row carry the type and show it as their example:
+ * the body's own `type` field, and a header that names the type among the values it allows.
+ */
 function eventOf(spec, name, op) {
-	const request = requestOf(spec, op.requestBody);
+	const request = requestOf(spec, op.requestBody, (media) => eventExample(spec, name, media));
+	const type = request?.example?.type ?? "";
+	const headers = (op.parameters ?? []).map((node) => parameterOf(spec, node));
 	return {
 		id: kebab(name),
 		summary: op.summary,
 		description: paragraphs(op.description),
-		type: request?.example?.type ?? "",
-		headers: (op.parameters ?? []).map((node) => parameterOf(spec, node)),
-		request,
+		type,
+		headers: withType(headers, type, (header) => header.values.includes(type)),
+		request: request && {
+			...request,
+			fields: withType(request.fields, type, (field) => field.name === "type"),
+		},
 	};
 }
 
