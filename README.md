@@ -82,6 +82,14 @@ The Deploy workflow currently builds with `XGO_STAGING=1`. In that mode the comi
 XGO_STAGING=1 npm run build && npx serve _site   # or any static server
 ```
 
+## Portal links
+
+"Get API Access" buttons lead to the customer portal's sign-up page, and the API reference links to the dashboard. The portal's address is one build setting, `build.portal` in `src/_data/build.js`, with `build.signup` and `build.signin` made from it. It is the live portal unless `XGO_PORTAL_URL` says otherwise, which is how a local build leads to a portal running on the same machine:
+
+```sh
+XGO_PORTAL_URL=https://portal.localhost npm run serve
+```
+
 ## Launch checklist
 
 - [ ] Delete `XGO_STAGING=1` from the build step in `.github/workflows/deploy.yml` so the real homepage is served at `/`, pages become indexable, and the sitemap is published.

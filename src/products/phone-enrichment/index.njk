@@ -18,7 +18,7 @@ description: "Combine available caller-name, carrier, and routing information in
 				<p class="text">xGO Phone Enrichment combines available caller-name, carrier, and routing information to give your records additional context.</p>
 				<p class="text">Enrich CRM contacts, investigate unknown numbers, and add telecommunications intelligence to your data workflows.</p>
 				<div class="actions actions--mt">
-					<a class="btn btn--ink" href="/contact/">Get API Access</a>
+					<a class="btn btn--ink" href="{{ build.signup }}">Get API Access</a>
 					<a class="btn btn--line" href="/developers/">View Documentation</a>
 				</div>
 			</div>
@@ -215,7 +215,7 @@ description: "Combine available caller-name, carrier, and routing information in
 {%- set cta = {
 	title: "There's more to every number.",
 	text: "Start enriching your phone data with xGO.",
-	primary: { label: "Get API Access", href: "/contact/" },
+	primary: { label: "Get API Access", href: build.signup },
 	secondary: { label: "View Documentation", href: "/developers/" }
 } %}
 {%- include "partials/cta-card.njk" %}
