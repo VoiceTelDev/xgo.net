@@ -68,7 +68,7 @@ description: "Answers to common questions about xGO phone intelligence: what the
 		<dl class="faq faq--flush split__body">
 			<div class="faq__item"><dt class="faq__q">Does xGO offer a REST API?</dt><dd class="faq__a">Yes. xGO products are accessed through REST lookups that return structured responses you can map into your own systems.</dd></div>
 			<div class="faq__item"><dt class="faq__q">Can I enrich large phone lists?</dt><dd class="faq__a">Yes, through API-based workflows. Contact us about bulk processing and file delivery options for larger datasets.</dd></div>
-			<div class="faq__item"><dt class="faq__q">How do I get access?</dt><dd class="faq__a">Request API access through the <a href="/contact/">contact page</a>. Tell us which products you're interested in and how you plan to use them, and we'll follow up with next steps.</dd></div>
+			<div class="faq__item"><dt class="faq__q">How do I get access?</dt><dd class="faq__a"><a href="{{ build.signup }}">Create an account</a> with your Google account. A sandbox API key works at once, with sample data and no charge, and live lookups start once you verify a mobile number by text. For volume pricing or a partnership, use the <a href="/contact/">contact page</a>.</dd></div>
 		</dl>
 	</div>
 </section>
@@ -94,8 +94,8 @@ description: "Answers to common questions about xGO phone intelligence: what the
 {%- set cta = {
 	spaced: true,
 	title: "Still have questions?",
-	text: "Contact xGO or request API access and we'll get back to you.",
-	primary: { label: "Get API Access", href: "/contact/" },
+	text: "Create an account to try the API, or contact xGO and we'll get back to you.",
+	primary: { label: "Get API Access", href: build.signup },
 	secondary: { label: "Contact xGO", href: "/contact/" }
 } %}
 {%- include "partials/cta-card.njk" %}

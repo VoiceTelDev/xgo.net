@@ -17,7 +17,7 @@ description: "Retrieve supported carrier identifiers and network-routing context
 				<p class="lede--hero">Enrich existing phone records with carrier-related information and routing context.</p>
 				<p class="text">Understand more about the network associated with a phone number without maintaining your own telecommunications lookup infrastructure.</p>
 				<div class="actions actions--mt">
-					<a class="btn btn--ink" href="/contact/">Get API Access</a>
+					<a class="btn btn--ink" href="{{ build.signup }}">Get API Access</a>
 					<a class="btn btn--line" href="/developers/">View Documentation</a>
 				</div>
 			</div>
@@ -161,7 +161,7 @@ description: "Retrieve supported carrier identifiers and network-routing context
 {%- set cta = {
 	title: "Understand more about the numbers in your data.",
 	text: "Start with xGO Carrier Lookup.",
-	primary: { label: "Get API Access", href: "/contact/" },
+	primary: { label: "Get API Access", href: build.signup },
 	secondary: { label: "View Documentation", href: "/developers/" }
 } %}
 {%- include "partials/cta-card.njk" %}

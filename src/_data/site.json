@@ -14,7 +14,7 @@
 		{ "label": "About", "href": "/about/" },
 		{ "label": "Contact", "href": "/contact/" }
 	],
-	"navCta": { "label": "Get API Access", "href": "/contact/" },
+	"navCta": { "label": "Get API Access" },
 	"footer": [
 		{
 			"title": "Products",

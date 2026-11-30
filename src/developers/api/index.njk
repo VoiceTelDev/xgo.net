@@ -52,8 +52,8 @@ description: "Reference for the xGO API: authentication, phone number formats, b
 				<div class="api-entry__doc">
 					<h2 id="quick-start-title" class="h3 api-entry__title">Quick start</h2>
 					<ol class="api-steps">
-						<li class="text-sm"><a class="api-link" href="/contact/">Request access</a>. xGO opens your account and gives you its account ID, which starts with <code>AC</code>.</li>
-						<li class="text-sm">Create an API key in the <a class="api-link" href="https://portal.xgo.net">xGO dashboard</a>. The secret is shown once, so store it when you create the key.</li>
+						<li class="text-sm"><a class="api-link" href="{{ build.signup }}">Create an account</a> with your Google account. Its account ID, which starts with <code>AC</code>, is on the dashboard.</li>
+						<li class="text-sm">Create an API key in the <a class="api-link" href="{{ build.portal }}">xGO dashboard</a>. The secret is shown once, so store it when you create the key.</li>
 						<li class="text-sm">Put both in your shell, then send a number. The key is the key ID, a dot, and the secret.</li>
 					</ol>
 					<p class="text-sm">Start with a sandbox key. It returns sample data and is never charged, so you can build the integration before you spend anything. Switch to a live key when you are ready for real answers.</p>

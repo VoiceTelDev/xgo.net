@@ -18,7 +18,7 @@ description: "Retrieve Location Routing Numbers and supported routing attributes
 				<p class="text">Use LRN data for telecommunications research, routing analysis, and portability-aware workflows.</p>
 				<div class="actions actions--mt">
 					<a class="btn btn--ink" href="/developers/">View API Documentation</a>
-					<a class="btn btn--line" href="/contact/">Get API Access</a>
+					<a class="btn btn--line" href="{{ build.signup }}">Get API Access</a>
 				</div>
 			</div>
 			<figure class="pair__visual">
@@ -161,7 +161,7 @@ description: "Retrieve Location Routing Numbers and supported routing attributes
 {%- set cta = {
 	title: "Routing intelligence without the complexity.",
 	text: "Get started with xGO LRN Lookup.",
-	primary: { label: "Get API Access", href: "/contact/" },
+	primary: { label: "Get API Access", href: build.signup },
 	secondary: { label: "View Documentation", href: "/developers/" }
 } %}
 {%- include "partials/cta-card.njk" %}

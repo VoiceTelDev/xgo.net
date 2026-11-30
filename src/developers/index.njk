@@ -14,7 +14,7 @@ description: "Bring caller-name, carrier, and routing data into your application
 			<p class="text measure">Explore available products, review response fields, and integrate the information your application needs.</p>
 			<div class="actions">
 				<a class="btn btn--signal" href="/developers/api/">Read the API Reference</a>
-				<a class="btn btn--line-dark" href="/contact/">Get API Access</a>
+				<a class="btn btn--line-dark" href="{{ build.signup }}">Get API Access</a>
 			</div>
 		</div>
 		<nav class="dev-index" aria-label="Products and fields">
@@ -105,8 +105,8 @@ description: "Bring caller-name, carrier, and routing data into your application
 		<ol class="grid steps steps--4">
 			<li class="step">
 				<span class="step__num">01</span>
-				<h3 class="step__title">Request access</h3>
-				<p class="step__text">Contact xGO to open an account, then create an API key in the dashboard.</p>
+				<h3 class="step__title">Create an account</h3>
+				<p class="step__text">Sign up with your Google account, then create an API key in the dashboard.</p>
 			</li>
 			<li class="step">
 				<span class="step__num">02</span>
@@ -126,7 +126,7 @@ description: "Bring caller-name, carrier, and routing data into your application
 		</ol>
 		<div class="actions mt-lg">
 			<a class="btn btn--ink" href="/developers/api/#quick-start">Read the Quick Start{{ arrow() }}</a>
-			<a class="btn btn--line" href="/contact/">Get API Access</a>
+			<a class="btn btn--line" href="{{ build.signup }}">Get API Access</a>
 		</div>
 	</div>
 </section>
@@ -134,7 +134,7 @@ description: "Bring caller-name, carrier, and routing data into your application
 {%- set cta = {
 	title: "Build phone intelligence into your applications.",
 	text: "Whether you're enriching a single record or processing large datasets, xGO is designed to make phone intelligence easier to access.",
-	primary: { label: "Get API Access", href: "/contact/" },
+	primary: { label: "Get API Access", href: build.signup },
 	secondary: { label: "Contact Sales", href: "/contact/" }
 } %}
 {%- include "partials/cta-card.njk" %}

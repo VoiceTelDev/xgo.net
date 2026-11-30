@@ -1,7 +1,7 @@
 ---
 layout: layouts/base.njk
 title: "Contact"
-description: "Request API access, discuss volume pricing, or explore a data partnership with xGO. Tell us what you're working on and we'll help you find the right way to use phone intelligence."
+description: "Ask about the xGO API, discuss volume pricing, or explore a data partnership. Tell us what you're working on and we'll help you find the right way to use phone intelligence."
 ---
 {%- from "partials/macros.njk" import arrow, chevron %}
 
@@ -25,8 +25,8 @@ description: "Request API access, discuss volume pricing, or explore a data part
 			<div class="card card--plain">
 				<h3 class="card__title card__title--option">API Access</h3>
 				<p class="card__question">Looking to integrate phone intelligence into your application?</p>
-				<p class="card__text card__text--sm">Tell us which data products you're interested in and how you plan to use them.</p>
-				<div class="card__foot"><a class="link-arrow" href="#form">Request API Access{{ arrow() }}</a></div>
+				<p class="card__text card__text--sm">Create an account with your Google account and start with a sandbox key. No call needed.</p>
+				<div class="card__foot"><a class="link-arrow" href="{{ build.signup }}">Create an Account{{ arrow() }}</a></div>
 			</div>
 			<div class="card card--plain">
 				<h3 class="card__title card__title--option">Enterprise &amp; Volume Pricing</h3>

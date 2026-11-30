@@ -218,4 +218,38 @@ describe("site build", () => {
 			delete process.env.XGO_STAGING;
 		}
 	});
+
+	it("leads its access buttons to the portal's sign-up, and to another portal when XGO_PORTAL_URL names one", async () => {
+		const pages = await build();
+		const home = pages.find((p) => p.url === "/");
+		expect(home.content).toContain('href="https://portal.xgo.net/signup">Get API Access</a>');
+		for (const page of pages.filter((p) => typeof p.content === "string")) {
+			expect(page.content, page.url).not.toContain('href="/contact/">Get API Access</a>');
+		}
+		// Nothing a visitor reads about getting access still says to ask for it.
+		for (const url of ["/faq/", "/contact/", "/developers/", "/developers/api/"]) {
+			const page = pages.find((p) => p.url === url);
+			expect(page.content, url).not.toMatch(/request (api )?access/i);
+			expect(page.content, url).toContain('href="https://portal.xgo.net/signup"');
+		}
+
+		process.env.XGO_PORTAL_URL = "https://portal.localhost/";
+		try {
+			const elev = new Eleventy("src", "_site", {
+				quietMode: true,
+				configPath: "eleventy.config.js",
+			});
+			const local = await elev.toJSON();
+			for (const url of ["/", "/pricing/", "/developers/", "/developers/api/"]) {
+				const page = local.find((p) => p.url === url);
+				expect(page.content, url).toContain('href="https://portal.localhost/signup"');
+				expect(page.content, url).not.toContain("portal.xgo.net");
+			}
+			expect(local.find((p) => p.url === "/developers/api/").content).toContain(
+				'href="https://portal.localhost">xGO dashboard</a>'
+			);
+		} finally {
+			delete process.env.XGO_PORTAL_URL;
+		}
+	});
 });

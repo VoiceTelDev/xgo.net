@@ -16,7 +16,7 @@ description: "Retrieve the available caller ID name for a North American phone n
 				<h1 id="page-title" class="h1">Find the name on the caller ID record.</h1>
 				<p class="text">Retrieve available caller ID names for existing phone numbers. Add context to contact records, investigate unknown callers, and compare caller-name information with your CRM data.</p>
 				<div class="actions actions--mt">
-					<a class="btn btn--ink" href="/contact/">Get API Access</a>
+					<a class="btn btn--ink" href="{{ build.signup }}">Get API Access</a>
 					<a class="btn btn--line" href="/developers/">View Documentation</a>
 				</div>
 			</div>
@@ -157,7 +157,7 @@ description: "Retrieve the available caller ID name for a North American phone n
 {%- set cta = {
 	title: "Add names to the numbers you already have.",
 	text: "Get started with xGO Caller Name Lookup.",
-	primary: { label: "Get API Access", href: "/contact/" },
+	primary: { label: "Get API Access", href: build.signup },
 	secondary: { label: "View Documentation", href: "/developers/" }
 } %}
 {%- include "partials/cta-card.njk" %}

@@ -15,7 +15,7 @@ description: "Usage-based pricing for xGO phone intelligence lookups: Phone Enri
 			<p class="lede lede--ink">Choose the data you need and pay based on usage.</p>
 			<p class="text">Start with individual lookups or contact us about volume pricing for larger enrichment workloads.</p>
 			<div class="actions mt-xs">
-				<a class="btn btn--ink" href="/contact/">Get API Access</a>
+				<a class="btn btn--ink" href="{{ build.signup }}">Get API Access</a>
 				<a class="btn btn--line" href="/contact/">Request Volume Pricing</a>
 			</div>
 		</div>
@@ -114,7 +114,7 @@ description: "Usage-based pricing for xGO phone intelligence lookups: Phone Enri
 {%- set cta = {
 	title: "Put better phone intelligence to work.",
 	text: "Choose the data you need and pay based on usage.",
-	primary: { label: "Get API Access", href: "/contact/" },
+	primary: { label: "Get API Access", href: build.signup },
 	secondary: { label: "Request Volume Pricing", href: "/contact/" }
 } %}
 {%- include "partials/cta-card.njk" %}

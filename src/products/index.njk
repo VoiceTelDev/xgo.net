@@ -13,7 +13,7 @@ description: "Caller name, carrier, LRN, and combined phone enrichment APIs, plu
 			<p class="lede measure">From caller names to carrier and routing intelligence, xGO gives you the information you need to understand more about the phone numbers in your systems.</p>
 			<p class="text measure">Use individual APIs or combine multiple data products to enrich records and support automated workflows.</p>
 			<div class="actions">
-				<a class="btn btn--ink" href="/contact/">Get API Access</a>
+				<a class="btn btn--ink" href="{{ build.signup }}">Get API Access</a>
 				<a class="btn btn--line" href="/developers/">View Documentation</a>
 			</div>
 		</div>
@@ -192,7 +192,7 @@ description: "Caller name, carrier, LRN, and combined phone enrichment APIs, plu
 {%- set cta = {
 	title: "Put better phone intelligence to work.",
 	text: "Explore xGO APIs and find the right data for your application.",
-	primary: { label: "Get API Access", href: "/contact/" },
+	primary: { label: "Get API Access", href: build.signup },
 	secondary: { label: "View Documentation", href: "/developers/" }
 } %}
 {%- include "partials/cta-card.njk" %}
