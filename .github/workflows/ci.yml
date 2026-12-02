@@ -41,5 +41,12 @@ jobs:
           XGO_STAGING=1 npm run build
           npm run lint:html
 
+      # Pages carry the analytics tag only on a build that names a project. This one names a
+      # made-up project, so the tag is validated here as the deployed pages will carry it.
+      - name: Build and validate (with analytics)
+        run: |
+          XGO_MIXPANEL_TOKEN=checks-only npm run build
+          npm run lint:html
+
       - name: Tests with coverage
         run: npm run test:coverage

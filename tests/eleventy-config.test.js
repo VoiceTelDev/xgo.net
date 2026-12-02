@@ -29,7 +29,31 @@ describe("eleventy.config.js", () => {
 		expect(passthrough).toEqual([
 			{ "src/assets": "assets" },
 			{ [SPEC_PATH]: "developers/openapi.yaml" },
+			{
+				"node_modules/mixpanel-browser/dist/mixpanel-jslib-snippet.min.js":
+					"assets/js/vendor/mixpanel-snippet.min.js",
+				"node_modules/mixpanel-browser/dist/mixpanel.min.js":
+					"assets/js/vendor/mixpanel.min.js",
+				"node_modules/mixpanel-browser/LICENSE": "assets/js/vendor/mixpanel-LICENSE.txt",
+			},
 		]);
+	});
+
+	it("serves the analytics library the package pins, which loads from this site", () => {
+		const { devDependencies } = JSON.parse(readFileSync("package.json", "utf8"));
+		const installed = JSON.parse(
+			readFileSync("node_modules/mixpanel-browser/package.json", "utf8")
+		);
+		const loader = readFileSync(
+			"node_modules/mixpanel-browser/dist/mixpanel-jslib-snippet.min.js",
+			"utf8"
+		);
+
+		// An exact version, so the script a visitor runs changes only when this file does.
+		expect(devDependencies["mixpanel-browser"]).toMatch(/^\d+\.\d+\.\d+$/);
+		expect(installed.version).toBe(devDependencies["mixpanel-browser"]);
+		// analytics.js names the site's own copy by this, and the loader takes it from there.
+		expect(loader).toContain("MIXPANEL_CUSTOM_LIB_URL");
 	});
 });
 
@@ -254,6 +278,71 @@ describe("site build", () => {
 		} finally {
 			delete process.env.XGO_STAGING;
 		}
+	});
+
+	it("loads analytics on no page unless XGO_MIXPANEL_TOKEN names a project, and then on every page", async () => {
+		const pages = await build();
+		for (const page of pages.filter((p) => typeof p.content === "string")) {
+			expect(page.content, page.url).not.toContain("analytics.js");
+			expect(page.content, page.url).not.toMatch(/mixpanel/i);
+		}
+
+		process.env.XGO_MIXPANEL_TOKEN = " test-token ";
+		process.env.XGO_STAGING = "1";
+		try {
+			const elev = new Eleventy("src", "_site", {
+				quietMode: true,
+				configPath: "eleventy.config.js",
+			});
+			const tracked = await elev.toJSON();
+			const html = tracked.filter(
+				(p) => typeof p.url === "string" && /(\/|\.html)$/.test(p.url)
+			);
+			const tag =
+				/<script src="\/assets\/js\/analytics\.js\?v=([^"]+)" defer data-token="test-token" data-signup="https:\/\/portal\.xgo\.net\/signup" data-version="\1"><\/script>/;
+
+			expect(html.length).toBeGreaterThan(25);
+			for (const page of html) {
+				expect(page.content.match(/analytics\.js/g), page.url).toHaveLength(1);
+				expect(page.content, page.url).toMatch(tag);
+			}
+			// The page a visitor meets first while the site is staged has no layout of its own.
+			expect(tracked.find((p) => p.url === "/").content).toContain("Coming soon.");
+			// The token is the browser's to hold and no other file's.
+			for (const page of tracked.filter((p) => !html.includes(p))) {
+				expect(String(page.content), page.url).not.toContain("test-token");
+			}
+
+			process.env.XGO_MIXPANEL_API_HOST = "https://api-eu.mixpanel.com/";
+			const abroad = await new Eleventy("src", "_site", {
+				quietMode: true,
+				configPath: "eleventy.config.js",
+			}).toJSON();
+			expect(abroad.find((p) => p.url === "/pricing/").content).toContain(
+				' data-token="test-token" data-api-host="https://api-eu.mixpanel.com" data-signup='
+			);
+		} finally {
+			delete process.env.XGO_MIXPANEL_TOKEN;
+			delete process.env.XGO_MIXPANEL_API_HOST;
+			delete process.env.XGO_STAGING;
+		}
+	});
+
+	it("says on the privacy page what the analytics keep and how a browser turns them off", async () => {
+		const pages = await build();
+		const privacy = pages.find((p) => p.url === "/privacy/").content;
+		const script = readFileSync("src/assets/js/analytics.js", "utf8");
+
+		expect(privacy).toContain("local storage");
+		expect(privacy).toContain("Do Not Track");
+		expect(privacy).toContain("Global Privacy Control");
+		expect(privacy).toContain("does not use advertising trackers");
+		// What the page promises is what the script does.
+		expect(script).toContain('persistence: "localStorage"');
+		expect(script).toContain("autocapture: false");
+		expect(script).toContain("record_sessions_percent: 0");
+		expect(script).toContain("navigator.doNotTrack");
+		expect(script).toContain("navigator.globalPrivacyControl");
 	});
 
 	it("leads its access buttons to the portal's sign-up, and to another portal when XGO_PORTAL_URL names one", async () => {

@@ -90,6 +90,31 @@ XGO_STAGING=1 npm run build && npx serve _site   # or any static server
 XGO_PORTAL_URL=https://portal.localhost npm run serve
 ```
 
+## Analytics
+
+The published pages report to Mixpanel: a page view for each page, and an "API Access Clicked" event when a visitor follows a link to the portal's sign-up page. Nothing else is sent: no other clicks, nothing typed into a form, and no recording of the visit. A visitor is a random ID kept in the browser's local storage, with no cookie. A browser that sends Do Not Track or Global Privacy Control is sent nothing and loads nothing. `src/assets/js/analytics.js` is all of it, and the privacy page says the same.
+
+A page carries the script only on a build that was given a project token, so a local build and the checks report nowhere:
+
+| Setting                 | What it is                                                                                                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `XGO_MIXPANEL_TOKEN`    | The Mixpanel project the pages report to. Unset, no page loads any analytics.                                                                                |
+| `XGO_MIXPANEL_API_HOST` | Where the events go for a project Mixpanel holds outside the United States, such as `https://api-eu.mixpanel.com`. Unset, they go to Mixpanel's own address. |
+
+The Deploy workflow reads both from repository variables of the same names (Settings, Secrets and variables, Actions, Variables). The token is given to every visitor's browser, so it is a variable and not a secret; it stays out of the repository so that a copy of the site built elsewhere reports nowhere. To set it, with the value typed at the prompt:
+
+```sh
+gh variable set XGO_MIXPANEL_TOKEN --repo VoiceTelDev/xgo.net
+```
+
+The library is Mixpanel's own (`mixpanel-browser`, pinned to an exact version in `package.json`). `eleventy.config.js` copies it, with its licence, to `/assets/js/vendor/`, so a page runs no script from anywhere else. To move to a newer version, change the version in `package.json`, run `npm install`, and look at the pages in a browser.
+
+To see what a page would send without sending it anywhere, give the build a made-up token and send the events to the local server, which answers them with a 404:
+
+```sh
+XGO_MIXPANEL_TOKEN=local XGO_MIXPANEL_API_HOST=http://localhost:8080/mp npm run serve
+```
+
 ## Launch checklist
 
 - [ ] Delete `XGO_STAGING=1` from the build step in `.github/workflows/deploy.yml` so the real homepage is served at `/`, pages become indexable, and the sitemap is published.
