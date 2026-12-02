@@ -1,0 +1,5 @@
+{#- The site's analytics, on a build that was given a Mixpanel project token and on no other.
+    src/assets/js/analytics.js reads what it needs from this tag. -#}
+{%- if build.analytics %}
+		<script src="/assets/js/analytics.js?v={{ build.version }}" defer data-token="{{ build.analytics.token }}"{% if build.analytics.apiHost %} data-api-host="{{ build.analytics.apiHost }}"{% endif %} data-signup="{{ build.signup }}" data-version="{{ build.version }}"></script>
+{%- endif %}
