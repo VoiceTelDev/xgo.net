@@ -57,7 +57,7 @@ description: "Ask about the xGO API, discuss volume pricing, or explore a data p
 			<h2 id="form-title" class="h2">Tell us what you need.</h2>
 		</div>
 		<div class="form-card" data-form-box>
-			<form class="form" method="post" action="{{ site.forms.contact or '#form' }}" data-form data-endpoint="{{ site.forms.contact }}" novalidate>
+			<form class="form" method="post" action="#form" data-form data-endpoint="{{ build.contact }}" novalidate>
 				<div class="field">
 					<label class="field__label" for="c-first">First name</label>
 					<input class="input" id="c-first" name="first_name" type="text" autocomplete="given-name" required>
@@ -113,6 +113,8 @@ description: "Ask about the xGO API, discuss volume pricing, or explore a data p
 					<label class="field__label" for="c-msg">How can we help?</label>
 					<textarea class="input" id="c-msg" name="message" rows="5" required></textarea>
 				</div>
+				{%- set checkId = "c" %}
+				{% include "partials/form-check.njk" %}
 				<p class="form__error" data-form-error role="alert" tabindex="-1" hidden></p>
 				<div class="form__actions">
 					<button class="btn btn--ink" type="submit">Send Message</button>

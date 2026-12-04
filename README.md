@@ -66,13 +66,13 @@ The copy is published as it is, so it is excluded from Prettier. `src/_data/api.
 
 ## Forms
 
-The contact form (`/contact/`) and the GhostVerify early-access form (`/products/ghostverify/#early-access`) are static HTML with client-side submission in `src/assets/js/site.js`. To connect them:
+The contact form (`/contact/`) and the GhostVerify early-access form (`/products/ghostverify/#early-access`) post to the portal's `/contact` (`build.contact` in `src/_data/build.js`, which follows `XGO_PORTAL_URL`). The portal sends each message at once to the recipient set in its admin Settings (Contact form), with the visitor's address to reply to, and keeps none of it. Until the recipient and the Turnstile secret key are set there, it refuses the forms, and the page says it cannot send right now.
 
-1. Set `forms.contact` and `forms.earlyAccess` in `src/_data/site.json` to absolute endpoint URLs.
-2. The script sends `POST <endpoint>` with `Content-Type: application/json` and a body of the form fields keyed by their `name` attributes, plus `page` (the submitting path). Contact fields: `first_name`, `last_name`, `email`, `company`, `website`, `interest`, `volume`, `message`. Early-access fields: `name`, `email`, `company`, `country`, `product`, `volume`, `use_case`.
-3. Any 2xx response shows the confirmation state; anything else shows an inline error. Until an endpoint is configured, submitting shows a "not connected yet" message rather than pretending to send.
+1. `src/assets/js/site.js` sends `POST <endpoint>` with `Content-Type: application/json` and a body of the form fields keyed by their `name` attributes, plus `page` (the submitting path). Contact fields: `first_name`, `last_name`, `email`, `company`, `website`, `interest`, `volume`, `message`. Early-access fields: `name`, `email`, `company`, `country`, `product`, `volume`, `use_case`. The portal refuses any other field, so a new field needs a change to `internal/contact` in api.xgo.net first.
+2. Each form carries `partials/form-check.njk`: a `nickname` field no person sees, which the portal treats as a bot's when filled, and a Cloudflare Turnstile widget, whose token (`cf-turnstile-response`) the portal checks with Cloudflare. These two pages load Turnstile's script from `challenges.cloudflare.com`; no other page does. The widget is "xgo.net forms", for xgo.net and www.xgo.net; its site key is public and in `build.js`. `XGO_TURNSTILE_SITEKEY` names another, such as Cloudflare's always-passing test key `1x00000000000000000000AA`, for a build that posts to a portal on the same machine.
+3. A 2xx shows the confirmation state. A refusal shows the portal's own words, such as a limit reached or a field to correct. After each send the widget is reset, because a token is good once.
 
-Without JavaScript the forms post to their own page, so the endpoint should also accept `application/x-www-form-urlencoded` if a no-JS fallback is wanted.
+Without JavaScript the forms cannot pass the Turnstile check, so they post to their own page and send nothing.
 
 ## Staging mode
 
@@ -121,6 +121,6 @@ XGO_MIXPANEL_TOKEN=local XGO_MIXPANEL_API_HOST=http://localhost:8080/mp npm run 
 
 - [x] Approved per-lookup prices are on `/pricing/` (set 2026-11-24 in `src/_data/products.json`). Confirm the portal's admin settings carry the same four prices before launch.
 - [ ] Have counsel review `/terms/` and `/privacy/`, then remove the draft notice (`partials/legal-notice.njk` include) and the `noindex: true` front matter on both pages.
-- [ ] Connect the two forms (see above).
+- [x] Connect the two forms (see Forms above); the portal's Settings need the recipient and the Turnstile secret key.
 - [ ] Confirm the social preview image (`assets/img/og-default.jpg`) and page descriptions.
 - [ ] Merge to `main`; the Deploy workflow publishes to https://xgo.net.
