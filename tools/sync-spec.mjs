@@ -18,53 +18,20 @@ const SOURCE = resolve(ROOT, "../api.xgo.net/api/openapi.yaml");
 const TARGET = resolve(ROOT, "src/developers/openapi.yaml");
 
 /**
- * What the public copy leaves out: the Verifications group and every mention of it, and the
- * operation that sets an account's spend cap, with the permission only it needs. An account's
- * cap still shows where an account is read, and so does the error a reached cap returns.
+ * What the public copy leaves out: the operation that sets an account's spend cap, and the
+ * permission only it needs. An account's cap still shows where an account is read, and so does
+ * the error a reached cap returns. The source no longer carries a verification surface; absent
+ * below keeps it that way without naming rules for nodes the source no longer has.
  */
 export const RULES = {
-	tags: ["Verifications"],
 	remove: [
-		// The two events carry the Webhooks tag, so the tag rule does not reach them.
-		["webhooks", "verificationDelivered"],
-		["webhooks", "verificationFailed"],
 		// The Accounts group stays, so its one hidden operation is named by its path.
 		["paths", "/v1/accounts/{account_id}", "patch"],
 	],
 	values: [
 		{
 			at: ["components", "schemas", "Permission", "enum"],
-			drop: ["verify", "billing:manage"],
-		},
-		{
-			at: ["components", "parameters", "EventTypeHeader", "schema", "enum"],
-			drop: ["verification.delivered", "verification.failed"],
-		},
-		{
-			at: ["components", "schemas", "Problem", "properties", "code", "enum"],
-			drop: ["product_not_enabled", "opted_out", "message_rejected", "resend_cooldown"],
-		},
-	],
-	text: [
-		{
-			at: ["info", "description"],
-			from: "job, webhook, and verification\nendpoints",
-			to: "job, and webhook\nendpoints",
-		},
-		{
-			at: ["components", "schemas", "Permission", "description"],
-			from: "lookup, jobs, bulk, and verify use the product",
-			to: "lookup, jobs, and bulk use the product",
-		},
-		{
-			at: ["components", "schemas", "EventIdValue", "description"],
-			from: ", or for a verification's delivery the outcome",
-			to: "",
-		},
-		{
-			at: ["components", "responses", "RateLimited", "description"],
-			from: "; or, for a verification code, the number, its area code, the account, or the client network reached its hourly limit (rate_limited), or the number was sent a code a moment ago (resend_cooldown)",
-			to: "",
+			drop: ["billing:manage"],
 		},
 	],
 	absent: [

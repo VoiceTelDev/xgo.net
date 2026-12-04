@@ -25,6 +25,12 @@ servers:
 tags:
   - name: Health
     description: Process liveness and aggregate readiness, for load balancers and monitoring.
+  - name: Identity
+    description: |
+      Who a key is. This is the one authenticated operation with no account in its
+      path, so a client that holds only a key can learn the account ID that every
+      other operation needs. It needs no permission. A key made on one node can take
+      about 100 ms to be accepted on another.
   - name: Lookups
     description: |
       One phone number at a time. A query is billed per query regardless of what
@@ -102,6 +108,35 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/NotReady'
+  /v1/whoami:
+    get:
+      operationId: getIdentity
+      summary: Identify the calling key
+      description: |
+        Returns the key's ID, the account it belongs to, and what it may do. Any key
+        that authentication accepts can call it, live or sandbox, whatever permissions
+        it holds. Use it to check a key, or to find the account ID that goes in the
+        path of every other operation. It reads nothing else and is never billed. A 200
+        does not mean a lookup would succeed: the balance, the spend caps, and the
+        account's verified mobile are checked when a lookup is made.
+      tags: [Identity]
+      security:
+        - apiKeyBearer: []
+      responses:
+        '200':
+          $ref: '#/components/responses/IdentityFound'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/AddressNotAllowed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
   /v1/accounts/{account_id}/lookups/caller-name:
     post:
       operationId: lookupCallerName
@@ -1672,6 +1707,28 @@ components:
               createdAt: '2026-11-01T12:00:00Z'
               spendCapMicros: null
           nextAfter: null
+    KeyIdentity:
+      type: object
+      description: Who a key is. It never holds the secret, and nothing about the account but its ID.
+      additionalProperties: false
+      required: [keyId, accountId, sandbox, permissions, expiresAt]
+      properties:
+        keyId:
+          $ref: '#/components/schemas/KeyIdValue'
+        accountId:
+          $ref: '#/components/schemas/AccountIdValue'
+        sandbox:
+          $ref: '#/components/schemas/Sandbox'
+        permissions:
+          $ref: '#/components/schemas/PermissionSet'
+        expiresAt:
+          $ref: '#/components/schemas/ExpiresAt'
+      examples:
+        - keyId: XK00000000000000000000000000000001
+          accountId: AC00000000000000000000000000000001
+          sandbox: false
+          permissions: [lookup]
+          expiresAt: null
     ApiKey:
       type: object
       description: One key. It never holds the secret.
@@ -1893,7 +1950,7 @@ components:
       type: string
       minLength: 34
       maxLength: 128
-      pattern: '^EV[0-9a-f]{32}((\.[0-9]+\.[a-z]+)|\.(delivered|failed))?$'
+      pattern: '^EV[0-9a-f]{32}(\.[0-9]+\.[a-z]+)?$'
       description: EV followed by 32 lowercase hex characters, and for a job's event the moment and the state it reports.
       examples: [EV00000000000000000000000000000001]
     Product:
@@ -2810,7 +2867,7 @@ components:
           examples: [503]
         code:
           type: string
-          enum: [https_required, invalid_request, not_found, method_not_allowed, rate_limited, internal_error, not_ready, unauthorized, key_paused, key_expired, account_paused, account_closed, account_forbidden, address_not_allowed, spend_cap_reached, service_disabled, permission_denied, permission_escalation, account_not_active, open_subaccounts, nesting_too_deep, insufficient_balance, invalid_phone_number, unsupported_region, unsupported_number_type, reserved_number, unassigned_area_code, unavailable, upstream_unavailable, idempotency_conflict, job_limit_reached, job_not_paused, job_finished, results_expired, results_on_another_node, webhook_not_configured, verification_required]
+          enum: [https_required, invalid_request, not_found, method_not_allowed, rate_limited, internal_error, not_ready, unauthorized, key_paused, key_expired, account_paused, account_closed, account_forbidden, address_not_allowed, spend_cap_reached, permission_denied, permission_escalation, account_not_active, open_subaccounts, nesting_too_deep, insufficient_balance, invalid_phone_number, unsupported_region, unsupported_number_type, reserved_number, unassigned_area_code, unavailable, upstream_unavailable, idempotency_conflict, job_limit_reached, job_not_paused, job_finished, results_expired, results_on_another_node, webhook_not_configured, verification_required]
           maxLength: 32
           description: Machine-readable error code.
           examples: [not_ready]
@@ -3365,7 +3422,7 @@ components:
             code: not_found
             requestId: RQ00000000000000000000000000000001
     ManagementConflict:
-      description: The key has expired, so it cannot be changed (key_expired). Or the account's state does not allow this. It is closed for good (account_closed), a child can only be made under an active account (account_not_active), the accounts below it must close first (open_subaccounts), or the tree is as deep as it can be (nesting_too_deep).
+      description: The key has expired, so it cannot be changed (key_expired). Or the account's state does not allow this. It is closed for good (account_closed), a child can only be made under an active account and a key only on an account whose whole chain is active (account_not_active), the accounts below it must close first (open_subaccounts), or the tree is as deep as it can be (nesting_too_deep).
       headers:
         Request-Id:
           $ref: '#/components/headers/RequestId'
@@ -3485,6 +3542,63 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/AccountPage'
+    IdentityFound:
+      description: The key and the account it belongs to.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/KeyIdentity'
+    AddressNotAllowed:
+      description: The key cannot be used from this address (address_not_allowed).
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Forbidden
+            status: 403
+            code: address_not_allowed
+            requestId: RQ00000000000000000000000000000001
+    IdentityUnavailable:
+      description: Whether the key can be used could not be decided right now (unavailable). Retry later.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Service Unavailable
+            status: 503
+            code: unavailable
+            requestId: RQ00000000000000000000000000000001
     ApiKeyFound:
       description: The key.
       headers:
