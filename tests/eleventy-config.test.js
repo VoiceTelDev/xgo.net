@@ -345,6 +345,71 @@ describe("site build", () => {
 		expect(script).toContain("navigator.globalPrivacyControl");
 	});
 
+	it("posts the contact and early-access forms to the portal's /contact behind xgo.net's Turnstile widget", async () => {
+		const pages = await build();
+		const withForms = ["/contact/", "/products/ghostverify/"];
+		// What internal/contact in api.xgo.net accepts: a form that sent anything else is refused.
+		const accepted = [
+			"first_name",
+			"last_name",
+			"name",
+			"email",
+			"company",
+			"website",
+			"country",
+			"interest",
+			"product",
+			"volume",
+			"message",
+			"use_case",
+			"nickname",
+		];
+		for (const url of withForms) {
+			const html = pages.find((p) => p.url === url).content;
+			expect(html, url).toContain('data-form data-endpoint="https://portal.xgo.net/contact"');
+			expect(html, url).toContain(
+				'<div class="cf-turnstile" data-sitekey="0x4AAAAAAGgOzm3thV9BC4nl" data-theme="light"'
+			);
+			expect(html, url).toContain(
+				'name="nickname" type="text" tabindex="-1" autocomplete="off"'
+			);
+			expect(
+				html.match(/challenges\.cloudflare\.com\/turnstile\/v0\/api\.js/g),
+				url
+			).toHaveLength(1);
+			const form = html.slice(html.indexOf("<form"), html.indexOf("</form>"));
+			for (const [, name] of form.matchAll(/ name="([^"]+)"/g)) {
+				expect(accepted, `${url} sends ${name}`).toContain(name);
+			}
+		}
+		for (const page of pages.filter((p) => typeof p.content === "string")) {
+			if (withForms.includes(page.url)) continue;
+			expect(page.content, page.url).not.toContain("challenges.cloudflare.com");
+		}
+
+		// A build for a portal elsewhere posts there, with the widget it is given.
+		process.env.XGO_PORTAL_URL = "http://localhost:8443/";
+		process.env.XGO_TURNSTILE_SITEKEY = " 1x00000000000000000000AA ";
+		try {
+			const elsewhere = await new Eleventy("src", "_site", {
+				quietMode: true,
+				configPath: "eleventy.config.js",
+			}).toJSON();
+			const local = elsewhere.find((p) => p.url === "/contact/").content;
+			expect(local).toContain('data-endpoint="http://localhost:8443/contact"');
+			expect(local).toContain('data-sitekey="1x00000000000000000000AA"');
+		} finally {
+			delete process.env.XGO_PORTAL_URL;
+			delete process.env.XGO_TURNSTILE_SITEKEY;
+		}
+	});
+
+	it("says on the privacy page that the forms use Turnstile and what it receives", async () => {
+		const privacy = (await build()).find((p) => p.url === "/privacy/").content;
+		expect(privacy).toContain("Cloudflare Turnstile");
+		expect(privacy).toContain("Turnstile is not given what is typed into the form.");
+	});
+
 	it("leads its access buttons to the portal's sign-up, and to another portal when XGO_PORTAL_URL names one", async () => {
 		const pages = await build();
 		const home = pages.find((p) => p.url === "/");

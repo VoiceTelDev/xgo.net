@@ -1,5 +1,8 @@
 import { execSync } from "node:child_process";
 
+/** The site key of the "xgo.net forms" Turnstile widget, for xgo.net and www.xgo.net. */
+const TURNSTILE_SITEKEY = "0x4AAAAAAGgOzm3thV9BC4nl";
+
 function commit() {
 	try {
 		return execSync("git rev-parse --short HEAD", { stdio: ["ignore", "pipe", "ignore"] })
@@ -21,6 +24,11 @@ function commit() {
  * other than the live one, such as one running on the same machine. Unset, the sign-up and
  * sign-in links lead to the live portal.
  *
+ * The contact and early-access forms post to the portal's /contact, after a Cloudflare Turnstile
+ * widget shows a person is sending them. XGO_TURNSTILE_SITEKEY names another widget, such as
+ * Cloudflare's test key 1x00000000000000000000AA for a build that posts to a portal on the same
+ * machine; unset, the widget is xgo.net's own, whose key is public and works only on xgo.net.
+ *
  * XGO_MIXPANEL_TOKEN is the Mixpanel project the pages send their analytics to. Unset, the pages
  * load no analytics at all, which is how a local build and the checks run. The token is given to
  * every visitor's browser, so it is not a secret, but it is kept out of the repository so that a
@@ -41,6 +49,8 @@ export default function () {
 		portal,
 		signup: `${portal}/signup`,
 		signin: `${portal}/login`,
+		contact: `${portal}/contact`,
+		turnstile: (process.env.XGO_TURNSTILE_SITEKEY || TURNSTILE_SITEKEY).trim(),
 		analytics: token ? { token, apiHost } : null,
 	};
 }

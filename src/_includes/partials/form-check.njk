@@ -1,0 +1,11 @@
+{#- What lets one of the site's forms through to the portal's /contact: a field no person sees,
+    which a bot fills in and so gives itself away, and the Turnstile widget, whose token the
+    portal checks with Cloudflare. Set checkId to the form's prefix before including this. -#}
+<div class="visually-hidden" aria-hidden="true">
+	<label for="{{ checkId }}-nickname">Leave this field empty</label>
+	<input id="{{ checkId }}-nickname" name="nickname" type="text" tabindex="-1" autocomplete="off">
+</div>
+<div class="field field--full">
+	<div class="cf-turnstile" data-sitekey="{{ build.turnstile }}" data-theme="light" data-size="flexible"></div>
+</div>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>

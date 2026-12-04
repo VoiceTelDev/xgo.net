@@ -1,8 +1,9 @@
 /*
  * xGO site behaviour: mobile menu, homepage lookup demo, and form submission.
  *
- * Forms post JSON to the endpoint in `data-endpoint` (set from src/_data/site.json). Until an
- * endpoint is configured they show a "not connected" message instead of pretending to send.
+ * Forms post JSON to the endpoint in `data-endpoint`, the portal's /contact (src/_data/build.js),
+ * once the Turnstile widget in the form has given a token. A refusal shows the endpoint's own
+ * words. A form with no endpoint shows a "not connected" message instead of pretending to send.
  */
 (function () {
 	"use strict";
@@ -87,6 +88,15 @@
 	}
 
 	// Forms
+	const failed = "Something went wrong sending your message. Please try again in a moment.";
+
+	// Cloudflare's Turnstile script puts each widget's token in its form as
+	// cf-turnstile-response. A token is good for one send, so the widget is reset after each.
+	function resetCheck(form) {
+		const widget = form.querySelector(".cf-turnstile");
+		if (widget && window.turnstile) window.turnstile.reset(widget);
+	}
+
 	document.querySelectorAll("form[data-form]").forEach(function (form) {
 		const box = form.closest("[data-form-box]");
 		const sent = box.querySelector("[data-sent-view]");
@@ -110,6 +120,13 @@
 				);
 				return;
 			}
+			const token = form.querySelector('[name="cf-turnstile-response"]');
+			if (form.querySelector(".cf-turnstile") && !(token && token.value)) {
+				showError(
+					"Wait a moment for the check above the button to finish, then send again."
+				);
+				return;
+			}
 			const payload = {};
 			new FormData(form).forEach(function (value, key) {
 				payload[key] = value;
@@ -122,16 +139,30 @@
 				body: JSON.stringify(payload),
 			})
 				.then(function (response) {
-					if (!response.ok)
-						throw new Error("Request failed with status " + response.status);
+					if (response.ok) return "";
+					// A refusal says what to change, or when to try again.
+					return response.json().then(
+						function (body) {
+							return (body && typeof body.error === "string" && body.error) || failed;
+						},
+						function () {
+							return failed;
+						}
+					);
+				})
+				.then(function (problem) {
+					resetCheck(form);
+					if (problem) {
+						showError(problem);
+						return;
+					}
 					form.hidden = true;
 					sent.hidden = false;
 					sent.querySelector("[tabindex]").focus();
 				})
 				.catch(function () {
-					showError(
-						"Something went wrong sending your message. Please try again in a moment."
-					);
+					resetCheck(form);
+					showError(failed);
 				})
 				.finally(function () {
 					submit.disabled = false;

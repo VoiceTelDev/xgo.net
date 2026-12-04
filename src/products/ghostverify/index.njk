@@ -135,7 +135,7 @@ description: "GhostVerify is a product family in development: silent phone-numbe
 			<p class="note note--rule">GhostVerify is in development. Availability depends on participating carrier networks and supported integrations.</p>
 		</div>
 		<div class="form-card" data-form-box>
-			<form class="form" method="post" action="{{ site.forms.earlyAccess or '#early-access' }}" data-form data-endpoint="{{ site.forms.earlyAccess }}" novalidate>
+			<form class="form" method="post" action="#early-access" data-form data-endpoint="{{ build.contact }}" novalidate>
 				<div class="field">
 					<label class="field__label" for="g-name">Name</label>
 					<input class="input" id="g-name" name="name" type="text" autocomplete="name" required>
@@ -182,6 +182,8 @@ description: "GhostVerify is a product family in development: silent phone-numbe
 					<label class="field__label" for="g-use">Use case</label>
 					<textarea class="input" id="g-use" name="use_case" rows="4" required></textarea>
 				</div>
+				{%- set checkId = "g" %}
+				{% include "partials/form-check.njk" %}
 				<p class="form__error" data-form-error role="alert" tabindex="-1" hidden></p>
 				<div class="form__actions">
 					<button class="btn btn--ink" type="submit">Join Early Access</button>

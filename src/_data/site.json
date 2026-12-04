@@ -56,9 +56,5 @@
 				{ "label": "Privacy Policy", "href": "/privacy/" }
 			]
 		}
-	],
-	"forms": {
-		"contact": "",
-		"earlyAccess": ""
-	}
+	]
 }
