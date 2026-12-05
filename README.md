@@ -120,7 +120,7 @@ XGO_MIXPANEL_TOKEN=local XGO_MIXPANEL_API_HOST=http://localhost:8080/mp npm run 
 - [ ] Delete `XGO_STAGING=1` from the build step in `.github/workflows/deploy.yml` so the real homepage is served at `/`, pages become indexable, and the sitemap is published.
 
 - [x] Approved per-lookup prices are on `/pricing/` (set 2026-11-24 in `src/_data/products.json`). Confirm the portal's admin settings carry the same four prices before launch.
-- [ ] Have counsel review `/terms/` and `/privacy/`, then remove the draft notice (`partials/legal-notice.njk` include) and the `noindex: true` front matter on both pages.
+- [ ] Have counsel review `/terms/` and `/privacy/`, then remove the `noindex: true` front matter on both pages. Both are the agreements in effect and carry no draft notice.
 - [x] Connect the two forms (see Forms above); the portal's Settings need the recipient and the Turnstile secret key.
 - [ ] Confirm the social preview image (`assets/img/og-default.jpg`) and page descriptions.
 - [ ] Merge to `main`; the Deploy workflow publishes to https://xgo.net.
