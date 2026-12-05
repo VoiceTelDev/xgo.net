@@ -6,7 +6,13 @@ export default defineConfig({
 		coverage: {
 			provider: "istanbul",
 			reporter: ["text", "json-summary", "lcov"],
-			include: ["eleventy.config.js", "tools/openapi-reference.mjs", "tools/public-spec.mjs"],
+			include: [
+				"eleventy.config.js",
+				"tools/openapi-reference.mjs",
+				"tools/public-spec.mjs",
+				"tools/playground.mjs",
+				"src/assets/js/playground/core.js",
+			],
 			thresholds: {
 				statements: 100,
 				branches: 100,

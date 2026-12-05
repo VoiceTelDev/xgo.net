@@ -4099,6 +4099,274 @@ a.sol-card:hover {
 	}
 }
 
+/* API playground (/developers/api/playground/): the key, the operations, the form, the answer */
+
+.playground {
+	display: flex;
+	flex-direction: column;
+	gap: 32px;
+}
+
+.playground__key {
+	padding: 22px 24px;
+}
+
+.playground__key-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 16px 24px;
+}
+
+.playground__key-state {
+	margin-top: 6px;
+	font-family: var(--font-mono);
+	font-size: 12px;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--graphite);
+}
+
+.playground__key-actions,
+.playground__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+}
+
+.playground__key-form {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	margin-top: 20px;
+	padding-top: 20px;
+	border-top: 1px solid var(--line);
+}
+
+.playground__key-form[hidden],
+.playground__confirm[hidden],
+.playground__note[hidden] {
+	display: none;
+}
+
+.playground__group {
+	border-bottom: 1px solid var(--line);
+}
+
+.playground__group-name {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 10px 0;
+	color: var(--graphite);
+	font-size: 15px;
+	cursor: pointer;
+}
+
+.playground__count {
+	font-family: var(--font-mono);
+	font-size: 12px;
+	color: var(--slate);
+}
+
+.playground__ops {
+	margin: 0 0 10px;
+	padding: 0;
+	list-style: none;
+}
+
+.playground__op {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	padding: 6px 8px;
+	border-radius: var(--radius);
+	color: var(--slate);
+	font-size: 14px;
+	line-height: 1.35;
+	text-decoration: none;
+}
+
+.playground__op .api-method {
+	flex: none;
+	height: 18px;
+	padding: 0 5px;
+	font-size: 10px;
+}
+
+.playground__op:hover {
+	background: var(--mist);
+	color: var(--ink);
+}
+
+.playground__op[aria-current] {
+	background: var(--mist);
+	color: var(--ink);
+	box-shadow: inset 2px 0 0 var(--signal);
+}
+
+.playground__op.is-locked span {
+	color: var(--smoke);
+}
+
+.playground__op-panel {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.playground__text p + p {
+	margin-top: 8px;
+}
+
+.playground__note {
+	display: block;
+}
+
+.playground__form {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+	padding-top: 6px;
+}
+
+.playground__fields {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 18px 20px;
+}
+
+.playground__fields .field--full {
+	grid-column: 1 / -1;
+}
+
+/* A note under a field sits in a column here, not in a row of actions. */
+.playground .form__note {
+	flex: none;
+}
+
+.playground__required {
+	margin-left: 6px;
+	font-family: var(--font-mono);
+	font-size: 11px;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--signal-deep);
+}
+
+.playground__body {
+	font-family: var(--font-mono);
+	font-size: 14px;
+	line-height: 1.6;
+}
+
+.playground__file {
+	padding-top: 11px;
+}
+
+.playground__confirm {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 18px 20px;
+	border: 1px solid var(--line-strong);
+	border-radius: var(--radius-md);
+	background: var(--mist);
+}
+
+.playground__confirm--danger {
+	border: 1px dashed var(--signal-deep);
+	background: var(--signal-tint);
+}
+
+.playground__confirm-title {
+	font-weight: 600;
+	color: var(--ink);
+}
+
+.playground__response {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding-top: 24px;
+	border-top: 1px solid var(--line);
+}
+
+.playground__response > div {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.playground__status {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 8px;
+	font-size: 15px;
+}
+
+.playground__status strong {
+	padding: 2px 8px;
+	border-radius: 4px;
+	background: var(--ink);
+	color: var(--paper);
+	font-family: var(--font-mono);
+	font-size: 13px;
+	font-weight: 400;
+}
+
+.playground__status--4xx strong,
+.playground__status--5xx strong {
+	background: var(--signal-deep);
+}
+
+.playground__elapsed {
+	margin-left: auto;
+	font-family: var(--font-mono);
+	font-size: 12px;
+	color: var(--slate);
+}
+
+.playground__headers summary {
+	color: var(--graphite);
+	font-size: 14px;
+	cursor: pointer;
+}
+
+.playground__headers .data-table {
+	margin-top: 8px;
+	font-size: 13px;
+}
+
+.playground__code .code__body,
+.playground__curl .code__body {
+	max-height: 480px;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.playground__curl {
+	margin-top: 8px;
+}
+
+/* On a narrow screen the reference's navigation becomes a row of links; the playground's
+   groups stay a list. */
+@media (width <= 960px) {
+	.playground__nav {
+		flex-flow: column nowrap;
+		gap: 0;
+	}
+}
+
+@media (width <= 760px) {
+	.playground__fields {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
 /* Coming-soon page (staging mode only) */
 
 .coming-soon {

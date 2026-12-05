@@ -12,6 +12,11 @@
 		{%- if noindex or build.staging %}
 		<meta name="robots" content="noindex, nofollow">
 		{%- endif %}
+		{%- if csp %}
+		{#- A page that handles a secret, such as the API playground's key, may load and reach
+		    nothing but this site and the API. #}
+		<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' {{ build.api }}; object-src 'none'; base-uri 'none'; form-action 'none'">
+		{%- endif %}
 		<link rel="canonical" href="{{ canonical }}">
 		<meta name="theme-color" content="#0e1014">
 		<meta property="og:type" content="website">
@@ -41,6 +46,8 @@
 		</main>
 		{% include "partials/footer.njk" %}
 		<script src="/assets/js/site.js?v={{ build.version }}" defer></script>
+		{%- if analytics !== false %}
 		{%- include "partials/analytics.njk" %}
+		{%- endif %}
 	</body>
 </html>

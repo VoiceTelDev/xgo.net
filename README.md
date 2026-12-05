@@ -82,6 +82,14 @@ The Deploy workflow currently builds with `XGO_STAGING=1`. In that mode the comi
 XGO_STAGING=1 npm run build && npx serve _site   # or any static server
 ```
 
+## API playground
+
+`/developers/api/playground/` sends real requests to the API from the visitor's browser, with their own key: it lists every operation the reference documents (`src/_data/playground.js`, built by `tools/playground.mjs` from the same data as the reference), builds a form for each, and shows the answer and a curl command. The Developers page, the footer and the reference (its navigation, its overview, its quick start, and a link on each operation) lead to it. The key is encrypted on the visitor's device and kept in that browser only (`src/assets/js/playground/key-store.js`); it is never shown again, never put in the page or the curl command, and only sent to the API. The page carries its own content security policy, which lets it reach nothing but this site and the API, and it loads no analytics. It works once the API accepts requests from xgo.net's pages. `XGO_API_URL` points it at another copy of the API, such as one running on the same machine:
+
+```sh
+XGO_API_URL=https://api.localhost XGO_PORTAL_URL=https://portal.localhost npm run serve
+```
+
 ## Portal links
 
 "Get API Access" buttons lead to the customer portal's sign-up page, the header's "Sign in" button beside it leads to the customers' sign-in, and the API reference links to the dashboard. The portal's address is one build setting, `build.portal` in `src/_data/build.js`, with `build.signup` and `build.signin` made from it. It is the live portal unless `XGO_PORTAL_URL` says otherwise, which is how a local build leads to a portal running on the same machine:

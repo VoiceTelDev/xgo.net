@@ -1,0 +1,118 @@
+---
+layout: layouts/base.njk
+title: "API playground"
+description: "Try the xGO API from your browser: save your API key on this device, choose an operation, and see the live response."
+analytics: false
+csp: true
+---
+{%- from "partials/api-macros.njk" import method %}
+
+<section class="page-hero page-hero--crumbs page-hero--short" aria-labelledby="page-title">
+	<div class="wrap">
+		{%- set crumbs = [{ label: "Developers", href: "/developers/" }, { label: "API reference", href: "/developers/api/" }] %}
+		{%- set crumbCurrent = "Playground" %}
+		{%- include "partials/crumbs.njk" %}
+		<div class="api-head">
+			<p class="label label--ink">API reference</p>
+			<h1 id="page-title" class="h1">API playground</h1>
+			<p class="text measure-lg">Send real requests to the xGO API from this page with your own key: choose an operation, fill in its fields, and see the live response, with a curl command to run it yourself.</p>
+		</div>
+	</div>
+</section>
+
+<section class="section section--line section--tight" aria-label="Playground">
+	<div class="wrap playground" data-playground data-api="{{ build.api }}">
+		<p class="form__error" data-unavailable hidden></p>
+		<noscript><p class="form__error">The playground runs in your browser, so it needs JavaScript.</p></noscript>
+
+		<section class="panel playground__key" aria-labelledby="playground-key-title">
+			<div class="playground__key-head">
+				<div>
+					<h2 id="playground-key-title" class="h3">API key</h2>
+					<p class="playground__key-state" data-key-state>No key saved</p>
+					<p class="text-sm text-slate" data-key-detail aria-live="polite">Save a key to send requests from this browser. Nothing is sent until you press Send.</p>
+				</div>
+				<div class="playground__key-actions">
+					<button type="button" class="btn btn--ink btn--sm" data-key-set>Save a key</button>
+					<button type="button" class="btn btn--line btn--sm" data-key-replace hidden>Replace the key</button>
+					<button type="button" class="btn btn--line btn--sm" data-key-remove hidden>Remove the key</button>
+				</div>
+			</div>
+			<form class="playground__key-form" data-key-form hidden autocomplete="off">
+				<h3 class="h3" data-key-form-title>Save a key</h3>
+				<div class="field">
+					<label class="field__label" for="playground-key">API key</label>
+					<input class="input" id="playground-key" type="password" data-key-input autocomplete="new-password" spellcheck="false" required>
+					<p class="form__note">The key ID, a dot, and the secret, as the dashboard showed it once. It is encrypted on this device at once, kept in this browser only, and never shown again: it is used only to send your requests to {{ build.api }}.</p>
+				</div>
+				<p class="form__error" data-key-error role="alert" hidden></p>
+				<div class="playground__actions">
+					<button type="submit" class="btn btn--ink btn--sm">Save</button>
+					<button type="button" class="btn btn--line btn--sm" data-key-cancel>Cancel</button>
+				</div>
+				<p class="form__note">No key yet? <a class="api-link" href="{{ build.signup }}">Create an account</a>, then make one in the <a class="api-link" href="{{ build.portal }}">dashboard</a>. Start with a sandbox key: it returns sample data and is never charged.</p>
+			</form>
+		</section>
+
+		<div class="api-layout playground__layout">
+			<nav class="api-nav playground__nav" aria-label="Operations" data-op-nav>
+				<p class="label">Operations</p>
+				{%- for group in playground.groups %}
+				<details class="playground__group"{% if group.name == "Lookups" %} open{% endif %}>
+					<summary class="playground__group-name">{{ group.name }} <span class="playground__count">{{ group.operations.length }}</span></summary>
+					<ul class="playground__ops">
+						{%- for op in group.operations %}
+						<li><a class="playground__op" href="#op={{ op.id }}" data-op="{{ op.id }}">{{ method(op.method) }} <span>{{ op.summary }}</span></a></li>
+						{%- endfor %}
+					</ul>
+				</details>
+				{%- endfor %}
+			</nav>
+
+			<div class="api-main playground__main">
+				<section class="playground__op-panel" aria-labelledby="playground-op-title">
+					<h2 id="playground-op-title" class="h2 h2--sm" data-op-title>Choose an operation</h2>
+					<p class="api-entry__route"><span class="api-method" data-op-method>GET</span> <code class="api-entry__path" data-op-path></code></p>
+					<div class="text-sm playground__text" data-op-text></div>
+					<p class="text-sm"><a class="api-link" href="/developers/api/" data-op-doc>Read about it in the reference</a></p>
+					<p class="notice playground__note" data-op-access hidden></p>
+					<p class="notice playground__note" data-op-charge hidden></p>
+
+					<form class="playground__form" data-op-form novalidate>
+						<div class="playground__fields" data-op-fields></div>
+						<p class="form__error" data-op-error role="alert" hidden></p>
+						<div class="playground__actions">
+							<button type="submit" class="btn btn--ink btn--sm" data-op-send disabled>Send</button>
+						</div>
+					</form>
+
+					<div class="playground__confirm" data-op-confirm role="alertdialog" aria-labelledby="playground-confirm-title" aria-describedby="playground-confirm-text" hidden>
+						<p class="playground__confirm-title" id="playground-confirm-title" data-confirm-title></p>
+						<p class="text-sm" id="playground-confirm-text" data-confirm-text></p>
+						<div class="playground__actions">
+							<button type="button" class="btn btn--ink btn--sm" data-confirm-send>Send</button>
+							<button type="button" class="btn btn--line btn--sm" data-confirm-cancel>Cancel</button>
+						</div>
+					</div>
+
+					<section class="playground__response" aria-labelledby="playground-response-title">
+						<h3 id="playground-response-title" class="h3">Response</h3>
+						<div data-response aria-live="polite"><p class="text-sm text-slate">Press Send to run this request. The answer shows here.</p></div>
+					</section>
+
+					<section class="code playground__curl" aria-labelledby="playground-curl-title">
+						<div class="code__head">
+							<p class="code__name" id="playground-curl-title">curl</p>
+							<button type="button" class="btn btn--line-dark btn--sm" data-curl-copy>Copy</button>
+						</div>
+						<pre class="code__body" tabindex="0" data-curl></pre>
+					</section>
+					<p class="form__note">The command reads your key from <code>$XGO_API_KEY</code>. The key saved here is never put in it, or anywhere else on this page.</p>
+				</section>
+			</div>
+		</div>
+	</div>
+</section>
+
+<script type="application/json" id="playground-data">{{ playground.json | safe }}</script>
+<script type="module" src="/assets/js/playground/main.js?v={{ build.version }}"></script>

@@ -305,7 +305,7 @@ describe("site build", () => {
 		}
 	});
 
-	it("loads analytics on no page unless XGO_MIXPANEL_TOKEN names a project, and then on every page", async () => {
+	it("loads analytics on no page unless XGO_MIXPANEL_TOKEN names a project, and then on every page but the playground", async () => {
 		const pages = await build();
 		for (const page of pages.filter((p) => typeof p.content === "string")) {
 			expect(page.content, page.url).not.toContain("analytics.js");
@@ -320,8 +320,12 @@ describe("site build", () => {
 				configPath: "eleventy.config.js",
 			});
 			const tracked = await elev.toJSON();
+			// The API playground handles the visitor's key, so it loads nothing but its own script.
+			const playground = tracked.find((p) => p.url === "/developers/api/playground/");
+			expect(playground.content).not.toContain("analytics.js");
+			expect(playground.content).not.toMatch(/mixpanel/i);
 			const html = tracked.filter(
-				(p) => typeof p.url === "string" && /(\/|\.html)$/.test(p.url)
+				(p) => typeof p.url === "string" && /(\/|\.html)$/.test(p.url) && p !== playground
 			);
 			const tag =
 				/<script src="\/assets\/js\/analytics\.js\?v=([^"]+)" defer data-token="test-token" data-signup="https:\/\/portal\.xgo\.net\/signup" data-version="\1"><\/script>/;
@@ -334,7 +338,7 @@ describe("site build", () => {
 			// The page a visitor meets first while the site is staged has no layout of its own.
 			expect(tracked.find((p) => p.url === "/").content).toContain("Coming soon.");
 			// The token is the browser's to hold and no other file's.
-			for (const page of tracked.filter((p) => !html.includes(p))) {
+			for (const page of tracked.filter((p) => !html.includes(p) && p !== playground)) {
 				expect(String(page.content), page.url).not.toContain("test-token");
 			}
 
