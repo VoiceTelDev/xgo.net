@@ -158,7 +158,8 @@
 					}
 					form.hidden = true;
 					sent.hidden = false;
-					sent.querySelector("[tabindex]").focus();
+					// The confirmation is itself what takes focus, so it is read out.
+					sent.focus();
 				})
 				.catch(function () {
 					resetCheck(form);
