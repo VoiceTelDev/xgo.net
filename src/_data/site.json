@@ -42,6 +42,7 @@
 			"links": [
 				{ "label": "Documentation", "href": "/developers/" },
 				{ "label": "API Reference", "href": "/developers/api/" },
+				{ "label": "API Playground", "href": "/developers/api/playground/" },
 				{ "label": "Pricing", "href": "/pricing/" },
 				{ "label": "FAQ", "href": "/faq/" },
 				{ "label": "Data Coverage", "href": "/coverage/" }

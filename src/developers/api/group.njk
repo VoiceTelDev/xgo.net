@@ -47,6 +47,7 @@ eleventyComputed:
 						{%- else %}
 						Needs an API key.
 						{%- endif %}
+						<a class="api-link" href="/developers/api/playground/#op={{ operation.operationId }}">Try it in the playground</a>
 					</p>
 
 					{%- if operation.parameters.length %}

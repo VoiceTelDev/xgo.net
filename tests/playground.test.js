@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, it, expect } from "vitest";
+import { beforeAll, describe, it, expect } from "vitest";
 import Eleventy from "@11ty/eleventy";
 import api from "../src/_data/api.js";
 import playgroundData from "../src/_data/playground.js";
@@ -307,13 +307,18 @@ describe("src/assets/js/playground/core.js", () => {
 });
 
 describe("the playground page", () => {
-	it("is built with its operations, its own content policy, and no analytics", async () => {
-		const pages = await new Eleventy("src", "_site", {
+	let pages;
+	beforeAll(async () => {
+		pages = await new Eleventy("src", "_site", {
 			quietMode: true,
 			configPath: "eleventy.config.js",
 		}).toJSON();
-		const page = pages.find((p) => p.url === "/developers/api/playground/");
-		const { content } = page;
+	});
+	const built = (url) => pages.find((p) => p.url === url).content;
+	const link = 'href="/developers/api/playground/"';
+
+	it("is built with its operations, its own content policy, and no analytics", () => {
+		const content = built("/developers/api/playground/");
 		expect(content).toContain(
 			`<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://api.xgo.net; object-src 'none'; base-uri 'none'; form-action 'none'">`
 		);
@@ -331,9 +336,25 @@ describe("the playground page", () => {
 			expect(content).toContain(`href="#op=${op.id}" data-op="${op.id}"`);
 		}
 		expect(content).not.toContain(' style="');
-		// The reference leads to it, and a page that keeps no secret has no such policy.
-		const index = pages.find((p) => p.url === "/developers/api/");
-		expect(index.content).toContain('href="/developers/api/playground/">Playground</a>');
-		expect(index.content).not.toContain("Content-Security-Policy");
+		// A page that keeps no secret has no such policy.
+		expect(built("/developers/api/")).not.toContain("Content-Security-Policy");
+	});
+
+	it("is linked from the reference, each operation, the Developers page and the footer", () => {
+		const index = built("/developers/api/");
+		expect(index).toContain(`${link}>Playground</a>`);
+		expect(index).toContain(`${link}>Try it in your browser</a>`);
+		expect(index).toContain(`${link}>API playground</a> and send it from your browser.`);
+		for (const op of Object.values(ops)) {
+			expect(built(op.doc.split("#")[0])).toContain(
+				`href="/developers/api/playground/#op=${op.id}">Try it in the playground</a>`
+			);
+		}
+		const developers = built("/developers/");
+		expect(developers).toContain(`${link}>Try the API Playground</a>`);
+		expect(developers).toContain(`${link}>API playground</a>.`);
+		for (const url of ["/", "/developers/api/playground/"]) {
+			expect(built(url)).toContain(`${link}>API Playground</a>`);
+		}
 	});
 });
