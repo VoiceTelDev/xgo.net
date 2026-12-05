@@ -678,6 +678,23 @@ button {
 	}
 }
 
+/* The header has room for both buttons down to a small tablet. On a phone, "Sign in"
+   moves into the menu, and above that the menu leaves it to the header. The selectors
+   name their parents so that they outweigh the button's and the link's own display. */
+.mobile-menu__inner .mobile-menu__link--signin {
+	display: none;
+}
+
+@media (width <= 560px) {
+	.site-header__actions .site-header__signin {
+		display: none;
+	}
+
+	.mobile-menu__inner .mobile-menu__link--signin {
+		display: flex;
+	}
+}
+
 .site-footer {
 	background: var(--ink);
 	color: var(--fog);
