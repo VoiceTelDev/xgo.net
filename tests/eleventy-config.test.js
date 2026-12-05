@@ -85,6 +85,31 @@ describe("site build", () => {
 		expect(home.content).not.toContain(' style="');
 	});
 
+	it("puts Sign in to the right of Get API Access in every page's header", async () => {
+		const pages = await build();
+		const signup =
+			'<a class="btn btn--ink btn--sm" href="https://portal.xgo.net/signup">Get API Access</a>';
+		const signin =
+			'<a class="btn btn--line btn--sm site-header__signin" href="https://portal.xgo.net/login">Sign in</a>';
+
+		for (const url of ["/", "/pricing/", "/developers/api/", "/contact/", "/404.html"]) {
+			const { content } = pages.find((p) => p.url === url);
+			const actions = content.slice(
+				content.indexOf('<div class="site-header__actions">'),
+				content.indexOf('<nav id="mobile-menu"')
+			);
+
+			// The customers' sign-in, never the admins', and after the sign-up button.
+			expect(actions.indexOf(signup), url).toBeGreaterThan(-1);
+			expect(actions.indexOf(signin), url).toBeGreaterThan(actions.indexOf(signup));
+			expect(content, url).not.toContain("/admin_login");
+			// A phone's header has no room for it, so the menu carries it too.
+			expect(content, url).toContain(
+				'<a class="mobile-menu__link mobile-menu__link--signin" href="https://portal.xgo.net/login">Sign in</a>'
+			);
+		}
+	});
+
 	it("renders every page in the brief's URL map", async () => {
 		const pages = await build();
 		const urls = new Set(pages.map((p) => p.url));

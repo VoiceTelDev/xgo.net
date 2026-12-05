@@ -84,7 +84,7 @@ XGO_STAGING=1 npm run build && npx serve _site   # or any static server
 
 ## Portal links
 
-"Get API Access" buttons lead to the customer portal's sign-up page, and the API reference links to the dashboard. The portal's address is one build setting, `build.portal` in `src/_data/build.js`, with `build.signup` and `build.signin` made from it. It is the live portal unless `XGO_PORTAL_URL` says otherwise, which is how a local build leads to a portal running on the same machine:
+"Get API Access" buttons lead to the customer portal's sign-up page, the header's "Sign in" button beside it leads to the customers' sign-in, and the API reference links to the dashboard. The portal's address is one build setting, `build.portal` in `src/_data/build.js`, with `build.signup` and `build.signin` made from it. It is the live portal unless `XGO_PORTAL_URL` says otherwise, which is how a local build leads to a portal running on the same machine:
 
 ```sh
 XGO_PORTAL_URL=https://portal.localhost npm run serve

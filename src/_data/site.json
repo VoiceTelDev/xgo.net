@@ -15,6 +15,7 @@
 		{ "label": "Contact", "href": "/contact/" }
 	],
 	"navCta": { "label": "Get API Access" },
+	"navSignIn": { "label": "Sign in" },
 	"footer": [
 		{
 			"title": "Products",

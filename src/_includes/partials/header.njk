@@ -12,6 +12,7 @@
 		</nav>
 		<div class="site-header__actions">
 			<a class="btn btn--ink btn--sm" href="{{ build.signup }}">{{ site.navCta.label }}</a>
+			<a class="btn btn--line btn--sm site-header__signin" href="{{ build.signin }}">{{ site.navSignIn.label }}</a>
 			<button class="menu-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu" data-menu-toggle>
 				<svg class="icon icon--20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14"/></svg>
 			</button>
@@ -22,6 +23,7 @@
 			{%- for item in site.nav %}
 			<a class="mobile-menu__link" href="{{ item.href }}"{{ current(page.url, item.href) }}>{{ item.label }}</a>
 			{%- endfor %}
+			<a class="mobile-menu__link mobile-menu__link--signin" href="{{ build.signin }}">{{ site.navSignIn.label }}</a>
 		</div>
 	</nav>
 </header>
