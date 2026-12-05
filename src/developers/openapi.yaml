@@ -4,8 +4,8 @@ info:
   version: 0.1.0
   description: |
     Phone-intelligence API contract. This revision describes the implemented
-    operational, lookup, account management, job, and webhook
-    endpoints; billing operations are added here before their handlers exist.
+    operational, identity, lookup, account management, job, and webhook
+    endpoints, and no operation that the service does not yet have.
 
     The API is served only over HTTPS. The plain-HTTP port answers ACME
     certificate challenges and refuses every other request with a 400
@@ -144,6 +144,7 @@ paths:
       description: |
         The CNAM caller name for a US or Canadian number.
       tags: [Lookups]
+      x-required-permission: lookup
       security:
         - apiKeyBearer: []
       parameters:
@@ -187,6 +188,7 @@ paths:
       description: |
         The operating company number of the carrier serving a US or Canadian number.
       tags: [Lookups]
+      x-required-permission: lookup
       security:
         - apiKeyBearer: []
       parameters:
@@ -230,6 +232,7 @@ paths:
       description: |
         The location routing number, state, and LATA of a US or Canadian number. Never served from a cache, because an LRN changes when a number ports.
       tags: [Lookups]
+      x-required-permission: lookup
       security:
         - apiKeyBearer: []
       parameters:
@@ -273,6 +276,7 @@ paths:
       description: |
         Caller name, carrier, and routing in one query. A group that could not be answered is marked in the response and is not billed.
       tags: [Lookups]
+      x-required-permission: lookup
       security:
         - apiKeyBearer: []
       parameters:
@@ -727,7 +731,7 @@ paths:
     post:
       operationId: createJob
       summary: Start a job
-      description: Accepts a list of numbers and looks them up in the background. Each query is billed when its chunk finishes. The job pauses if the balance runs out or a spend cap is reached, and can be resumed. Send an Idempotency-Key to make the request safe to repeat. A paused or closed account cannot start one.
+      description: Accepts a list of numbers and looks them up in the background. Each query is billed when its chunk finishes. The job pauses if the balance runs out or a spend cap is reached, and can be resumed. A job made with a live key is paused with the reason verification_required while the account's mobile number is not verified. Send an Idempotency-Key to make the request safe to repeat. A paused or closed account cannot start one.
       tags: [Jobs]
       x-required-permission: jobs
       security:
@@ -788,11 +792,14 @@ paths:
       description: |
         Uploads a CSV or XLSX file, parses it, and returns a job in preview
         state. The response lists how many rows are valid, invalid, and
-        duplicates, and the exact cost in micros if the job is confirmed. A
-        header row is recognised when no field holds a digit. Confirm the job
-        with `POST /v1/accounts/{account_id}/uploads/{job_id}/confirm` to start
-        it. Send an Idempotency-Key to make the request safe to repeat. A
-        paused or closed account cannot upload one.
+        duplicates, and the cost in micros if the job is confirmed and every
+        row is answered in full. What is charged can differ: a row with no
+        answer is not billed, and a partly answered enrichment row is billed
+        for the groups that were answered, each at its own price. A header row
+        is recognised when no field holds a digit. Confirm the job with
+        `POST /v1/accounts/{account_id}/uploads/{job_id}/confirm` to start it.
+        Send an Idempotency-Key to make the request safe to repeat. A paused or
+        closed account cannot upload one.
       tags: [Jobs]
       x-required-permission: bulk
       security:
@@ -884,7 +891,7 @@ paths:
     get:
       operationId: getUpload
       summary: Get an upload's preview or progress
-      description: The upload's valid, invalid, and duplicate counts and, while it is in preview, the exact cost in micros if it is confirmed. An async job is not an upload and gets a 404.
+      description: The upload's valid, invalid, and duplicate counts and, while it is in preview, the cost in micros if it is confirmed and every row is answered in full. What is charged can differ, since a row with no answer is not billed and a partly answered enrichment row is billed for the groups that were answered, each at its own price. An async job is not an upload and gets a 404.
       tags: [Jobs]
       x-required-permission: bulk
       security:
@@ -1010,10 +1017,15 @@ paths:
       description: |
         Streams the job's finished rows as CSV (default) or XLSX (when `Accept`
         is `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`),
-        with the customer's original columns followed by the enrichment columns.
-        Cells that could be interpreted as spreadsheet formulas are prefixed
-        with a single quote. A running job returns the rows that have finished
-        so far; a finished job returns all its rows until they expire.
+        with the customer's original columns followed by the enrichment columns,
+        which are the same for every product and are named in the example's
+        first line. In CSV every cell is in double quotes and every line ends
+        with a carriage return and a line feed. Cells that could be interpreted
+        as spreadsheet formulas are prefixed with a single quote. A phone number
+        that starts with a plus sign always has one, as every value in the
+        phoneNumber column does: strip one leading single quote from a phone
+        number before using it. A running job returns the rows that have
+        finished so far; a finished job returns all its rows until they expire.
       tags: [Jobs]
       x-required-permission: bulk
       security:
@@ -1044,7 +1056,7 @@ paths:
     get:
       operationId: getWebhook
       summary: Get the webhook URL
-      description: Where the account's events go when a job names no URL of its own.
+      description: Where the account's events go when a job names no URL of its own. A sandbox job's events go only to a URL the job names itself, never to this one.
       tags: [Webhooks]
       x-required-permission: webhooks:manage
       security:
@@ -1461,7 +1473,10 @@ components:
             pattern: '^[\s\S]*$'
             maxLength: 4194304
             description: The CSV file to parse.
-            examples: ['number\n+12125550100\n']
+            examples:
+              - |
+                number
+                +12125550200
         application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
           schema:
             type: string
@@ -1975,7 +1990,7 @@ components:
       examples: [running]
     JobReason:
       type: [string, 'null']
-      enum: [insufficient_balance, spend_cap_reached, account_inactive, repeated_failure, unreadable_input, expired, cancelled, null]
+      enum: [insufficient_balance, spend_cap_reached, account_inactive, verification_required, repeated_failure, unreadable_input, expired, cancelled, null]
       maxLength: 32
       description: Why the job paused or stopped.
       examples: [insufficient_balance]
@@ -2010,8 +2025,8 @@ components:
           type: integer
           format: int32
           minimum: 0
-          maximum: 9999
-          description: The row's place in phoneNumbers, from zero.
+          maximum: 4194304
+          description: Where the row is. For a job, the row's place in phoneNumbers, from zero. For an uploaded CSV file, the line of the file the row starts on, from one, with the header and blank lines counted. For an uploaded XLSX file, the row's place among the rows the first worksheet holds, from one. A file is at most 4194304 bytes and every line takes at least one, so no row starts past that.
           examples: [3]
         code:
           type: string
@@ -2167,7 +2182,7 @@ components:
       examples:
         - row: 0
           status: answered
-          phoneNumber: '+12125550123'
+          phoneNumber: '+12125550200'
           region: US
           numberType: fixed_line_or_mobile
           asOf: '2026-11-01T12:00:00Z'
@@ -2224,14 +2239,14 @@ components:
             maxLength: 64
             pattern: '^[^\x00-\x1f]+$'
             description: A phone number.
-            examples: ['+12125550123']
+            examples: ['+12125550200']
           examples:
-            - ['+12125550123', '+12125550124']
+            - ['+12125550200', '+12125550201']
         webhookUrl:
           $ref: '#/components/schemas/WebhookUrl'
       examples:
         - product: enrichment
-          phoneNumbers: ['+12125550123', '+12125550124']
+          phoneNumbers: ['+12125550200', '+12125550201']
     Webhook:
       type: object
       description: Where an account's events go.
@@ -2467,9 +2482,9 @@ components:
           description: |
             A US or Canadian number in any common format. Parentheses, dashes,
             dots, spaces, and a leading 1, +1, or 011 are accepted.
-          examples: ['+12125550123']
+          examples: ['+12125550200']
       examples:
-        - phoneNumber: '(212) 555-0123'
+        - phoneNumber: '(212) 555-0200'
     GroupStatus:
       type: string
       enum: [ok, no_data, not_in_service, inconclusive, failed]
@@ -2623,7 +2638,7 @@ components:
       maxLength: 12
       pattern: '^\+1[0-9]{10}$'
       description: The number in E.164 form.
-      examples: ['+12125550123']
+      examples: ['+12125550200']
     Region:
       type: string
       enum: [US, CA]
@@ -2677,7 +2692,7 @@ components:
           $ref: '#/components/schemas/Billing'
       examples:
         - requestId: RQ00000000000000000000000000000001
-          phoneNumber: '+12125550123'
+          phoneNumber: '+12125550200'
           region: US
           numberType: fixed_line_or_mobile
           asOf: '2026-11-01T12:00:00Z'
@@ -2717,7 +2732,7 @@ components:
           $ref: '#/components/schemas/Billing'
       examples:
         - requestId: RQ00000000000000000000000000000001
-          phoneNumber: '+12125550123'
+          phoneNumber: '+12125550200'
           region: US
           numberType: fixed_line_or_mobile
           asOf: '2026-11-01T12:00:00Z'
@@ -2756,7 +2771,7 @@ components:
           $ref: '#/components/schemas/Billing'
       examples:
         - requestId: RQ00000000000000000000000000000001
-          phoneNumber: '+12125550123'
+          phoneNumber: '+12125550200'
           region: US
           numberType: mobile
           asOf: '2026-11-01T12:00:00Z'
@@ -2801,7 +2816,7 @@ components:
           $ref: '#/components/schemas/Billing'
       examples:
         - requestId: RQ00000000000000000000000000000001
-          phoneNumber: '+12125550123'
+          phoneNumber: '+12125550200'
           region: US
           numberType: mobile
           asOf: '2026-11-01T12:00:00Z'
@@ -3195,8 +3210,8 @@ components:
             pattern: '^[\s\S]*$'
             maxLength: 16777216
           example: |
-            number,status,phoneNumber,region,numberType,asOf,billingBilled
-            +12125550100,answered,+12125550100,US,fixed_line_or_mobile,2026-11-01T12:00:00Z,true
+            "number","status","phoneNumber","region","numberType","extensionStripped","vanityConverted","asOf","callerNameStatus","callerNameSource","callerNameCacheAgeSeconds","callerNameValue","callerNameAvailable","carrierStatus","carrierSource","carrierOCN","routingStatus","routingSource","routingLRN","routingState","routingLATA","billingBilled","billingAmountMicros","billingCurrency","billingReason"
+            "'+12125550200","answered","'+12125550200","US","fixed_line_or_mobile","false","false","2026-11-01T12:00:00Z","","","","","","ok","upstream","9101","","","","","","true","1500","USD","upstream_data"
         application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
           schema:
             type: string
