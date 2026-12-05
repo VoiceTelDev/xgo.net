@@ -44,4 +44,11 @@ export default [
 			eqeqeq: ["error", "always"],
 		},
 	},
+	{
+		// The API playground's script is a set of modules, which its tests import too.
+		files: ["src/assets/js/playground/**/*.js"],
+		languageOptions: {
+			sourceType: "module",
+		},
+	},
 ];

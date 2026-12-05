@@ -22,7 +22,8 @@ function commit() {
  *
  * XGO_PORTAL_URL is where the customer portal is, for a build that should lead to a copy of it
  * other than the live one, such as one running on the same machine. Unset, the sign-up and
- * sign-in links lead to the live portal.
+ * sign-in links lead to the live portal. XGO_API_URL does the same for the API, which the API
+ * playground sends its requests to: unset, they go to the live API.
  *
  * The contact and early-access forms post to the portal's /contact, after a Cloudflare Turnstile
  * widget shows a person is sending them. XGO_TURNSTILE_SITEKEY names another widget, such as
@@ -39,6 +40,7 @@ function commit() {
 export default function () {
 	const staging = process.env.XGO_STAGING === "1";
 	const portal = (process.env.XGO_PORTAL_URL || "https://portal.xgo.net").replace(/\/+$/, "");
+	const api = (process.env.XGO_API_URL || "https://api.xgo.net").replace(/\/+$/, "");
 	const token = (process.env.XGO_MIXPANEL_TOKEN || "").trim();
 	const apiHost = (process.env.XGO_MIXPANEL_API_HOST || "").trim().replace(/\/+$/, "");
 	return {
@@ -47,6 +49,7 @@ export default function () {
 		staging,
 		home: staging ? "/new/" : "/",
 		portal,
+		api,
 		signup: `${portal}/signup`,
 		signin: `${portal}/login`,
 		contact: `${portal}/contact`,

@@ -60,6 +60,7 @@
 {%- macro nav(groups, current, topics) -%}
 <nav class="api-nav" aria-label="API reference">
 	<a class="api-nav__link{% if not current %} api-nav__link--current{% endif %}" href="/developers/api/"{% if not current %} aria-current="page"{% endif %}>Overview</a>
+	<a class="api-nav__link" href="/developers/api/playground/">Playground</a>
 	{%- if not current %}
 	<ul class="api-nav__list">
 		{%- for topic in topics %}
