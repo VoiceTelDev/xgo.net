@@ -76,7 +76,8 @@ function spec() {
 							},
 						},
 						400: {
-							description: "Bad (invalid_request) or odd (sometimes).",
+							description:
+								"Bad (invalid_request), odd (sometimes), too many (job_limit_reached, idempotency_conflict, when the list is long), not a code (xinvalid_request), escaped (a & b) and already marked (`invalid_request`).",
 							content: {
 								"application/problem+json": {
 									example: { code: "invalid_request" },
@@ -468,7 +469,9 @@ describe("buildReference", () => {
 	});
 
 	it("describes an operation's parameters, body, response, and errors", () => {
-		const [lookups] = buildReference(spec(), { codes: ["invalid_request"] }).groups;
+		const [lookups] = buildReference(spec(), {
+			codes: ["invalid_request", "job_limit_reached", "idempotency_conflict"],
+		}).groups;
 		const create = lookups.operations.find(
 			(operation) => operation.operationId === "createThing"
 		);
@@ -521,7 +524,8 @@ describe("buildReference", () => {
 		expect(create.errors).toEqual([
 			{
 				status: "400",
-				description: "Bad (<code>invalid_request</code>) or odd (sometimes).",
+				description:
+					"Bad (<code>invalid_request</code>), odd (sometimes), too many (<code>job_limit_reached</code>, <code>idempotency_conflict</code>, when the list is long), not a code (xinvalid_request), escaped (a &amp; b) and already marked (<code>invalid_request</code>).",
 				code: "invalid_request",
 			},
 			{ status: "500", description: "Broken.", code: "" },
