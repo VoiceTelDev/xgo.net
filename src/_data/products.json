@@ -18,17 +18,17 @@
 	"carrier": {
 		"name": "Carrier Lookup",
 		"url": "/products/carrier-lookup/",
-		"code": "carrier · routing",
+		"code": "ocn",
 		"tagline": "Find the network behind the number.",
-		"short": "Available carrier-related identifiers and routing context.",
+		"short": "The carrier's identifier, the type of company that holds the number, and its state or province.",
 		"price": "0.0031"
 	},
 	"lrn": {
 		"name": "LRN Lookup",
 		"url": "/products/lrn-lookup/",
-		"code": "routing.lrn",
+		"code": "lrn · lata",
 		"tagline": "Get the routing information behind the number.",
-		"short": "LRN and supported routing fields.",
+		"short": "The routing number and LATA, with the number's state or province and the type of company that holds it.",
 		"price": "0.0031"
 	},
 	"bulk": {
