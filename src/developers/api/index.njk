@@ -130,7 +130,7 @@ description: "Reference for the xGO API: authentication, phone number formats, b
 						{%- endfor %}
 					</dl>
 					<p class="text-sm">A lookup that gets no answer at all returns a <code>503</code> with the code <code>upstream_unavailable</code>. In Phone Enrichment, a group that got no answer says <code>failed</code> while the others are answered, and the lookup returns a <code>503</code> only when every group failed.</p>
-					<p class="text-sm"><code>numberType</code> is the type of the company that holds the number, as its routing data spells it: for example <code>CMRS</code>, a commercial mobile carrier, or <code>ILEC</code> or <code>RBOC</code>. When no routing data was obtained, it is the class of the number's range instead, such as <code>fixed_line_or_mobile</code>. The caller name and carrier answers also carry <code>province</code>, the number's state or province, when the lookup obtained one.</p>
+					<p class="text-sm"><code>numberType</code> is the type of the company that holds the number, as its routing data spells it: for example <code>CMRS</code>, a commercial mobile carrier, or <code>ILEC</code> or <code>RBOC</code>. When no routing data was obtained, it is the class of the number's range instead, such as <code>fixed_line_or_mobile</code>. Every answer says the same of the number: its <code>country</code>, <code>US</code> or <code>CA</code>, and its <code>region</code>, the state or province by its two-letter code, when the lookup obtained one.</p>
 					<p class="text-sm">Carrier and routing change when a number ports, so they are fetched fresh on every query.</p>
 				</div>
 			</section>

@@ -2155,9 +2155,11 @@ components:
       description: |
         One number's answer. A group is present when the job's product asks for
         it, and says how it was answered, then its value when that is ok. Nothing
-        in a row says where an answer came from or what the row was billed.
+        in a row says where an answer came from or what the row was billed. The
+        two flags of a single answer are not here: a job's numbers are normalised
+        when they are uploaded, so there is nothing to strip or convert.
       additionalProperties: false
-      required: [row, status, phoneNumber, region, numberType, asOf]
+      required: [row, status, phoneNumber, country, numberType, asOf]
       properties:
         row:
           type: integer
@@ -2176,14 +2178,12 @@ components:
           examples: [answered]
         phoneNumber:
           $ref: '#/components/schemas/PhoneNumber'
+        country:
+          $ref: '#/components/schemas/Country'
         region:
           $ref: '#/components/schemas/Region'
         numberType:
           $ref: '#/components/schemas/NumberType'
-        extensionStripped:
-          $ref: '#/components/schemas/ExtensionStripped'
-        vanityConverted:
-          $ref: '#/components/schemas/VanityConverted'
         asOf:
           $ref: '#/components/schemas/AsOf'
         callerName:
@@ -2196,7 +2196,8 @@ components:
         - row: 0
           status: answered
           phoneNumber: '+12125550200'
-          region: US
+          country: US
+          region: NY
           numberType: ILEC
           asOf: '2026-11-01T12:00:00Z'
           carrier:
@@ -2559,15 +2560,6 @@ components:
           pattern: '^[0-9]{10}$'
           description: The location routing number.
           examples: ['2125550000']
-        state:
-          type: string
-          minLength: 2
-          maxLength: 2
-          pattern: '^[A-Z]{2}$'
-          description: |
-            The state or province of the number, which the caller-name and carrier
-            answers name province.
-          examples: [NY]
         lata:
           type: string
           maxLength: 8
@@ -2577,28 +2569,20 @@ components:
       examples:
         - status: ok
           lrn: '2125550000'
-          state: NY
           lata: '132'
     NumberType:
       type: string
-      maxLength: 32
-      pattern: '^(?:[A-Za-z0-9]+(?: [A-Za-z0-9]+)*|fixed_line|mobile|fixed_line_or_mobile|voip|unknown)$'
+      maxLength: 64
+      pattern: '^[^\x00-\x1f]*$'
       description: |
-        The type of the company that holds the number, as the LRN data gives it
-        and spelled as that source spells it. Each source has a list of its own
-        that it does not publish; seen so far are CMRS (a commercial mobile
-        carrier), ILEC and RBOC. When no LRN reply gave one, the class
-        libphonenumber gives the number's range instead: fixed_line, mobile,
-        fixed_line_or_mobile, voip or unknown.
+        The type of the company that holds the number, as the LRN reply gives
+        it and spelled as that source spells it. Each source has a list of its
+        own that it does not publish; seen so far are CMRS (a commercial mobile
+        carrier), ILEC and RBOC. A type is passed on as it comes, with control
+        characters removed and up to 64 characters. When no LRN reply gave one
+        that could be used, the class libphonenumber gives the number's range
+        instead: fixed_line, mobile, fixed_line_or_mobile, voip or unknown.
       examples: [CMRS, ILEC, fixed_line_or_mobile]
-    Province:
-      type: string
-      maxLength: 2
-      pattern: '^[A-Z]{2}$'
-      description: |
-        The state or province of the number, by its two-letter code, as the LRN
-        reply gives it. Present only when the lookup obtained one.
-      examples: [NY]
     PhoneNumber:
       type: string
       minLength: 12
@@ -2606,12 +2590,20 @@ components:
       pattern: '^\+1[0-9]{10}$'
       description: The number in E.164 form.
       examples: ['+12125550200']
-    Region:
+    Country:
       type: string
       enum: [US, CA]
       maxLength: 2
-      description: The country of the number.
+      description: The country of the number, by its two-letter code.
       examples: [US]
+    Region:
+      type: string
+      maxLength: 2
+      pattern: '^[A-Z]{2}$'
+      description: |
+        The state or province of the number, by its two-letter code, as the LRN
+        reply gives it. Present only when the lookup obtained one.
+      examples: [NY]
     AsOf:
       type: string
       format: date-time
@@ -2648,11 +2640,11 @@ components:
       description: |
         The answer to a caller name query. The status comes first; the other
         members describe the number that was looked up. A query that got no
-        answer is a 503, not a 200 with another status. The number's type and
-        province come from the LRN data obtained with the name: when none was
-        obtained, numberType gives the number's range and province is left out.
+        answer is a 503, not a 200 with another status. Its region and
+        numberType come from the LRN data obtained with the name: when none was
+        obtained, region is left out and numberType gives the number's range.
       additionalProperties: false
-      required: [status, requestId, phoneNumber, region, numberType, asOf]
+      required: [status, requestId, phoneNumber, country, numberType, asOf]
       properties:
         status:
           $ref: '#/components/schemas/AnswerStatus'
@@ -2660,12 +2652,12 @@ components:
           $ref: '#/components/schemas/RequestIdValue'
         phoneNumber:
           $ref: '#/components/schemas/PhoneNumber'
+        country:
+          $ref: '#/components/schemas/Country'
         region:
           $ref: '#/components/schemas/Region'
         numberType:
           $ref: '#/components/schemas/NumberType'
-        province:
-          $ref: '#/components/schemas/Province'
         extensionStripped:
           $ref: '#/components/schemas/ExtensionStripped'
         vanityConverted:
@@ -2684,22 +2676,22 @@ components:
         - status: ok
           requestId: RQ00000000000000000000000000000001
           phoneNumber: '+12125550200'
-          region: US
+          country: US
+          region: NY
           numberType: ILEC
-          province: NY
           asOf: '2026-11-01T12:00:00Z'
           callerName: EXAMPLE BUSINESS
         - status: no_data
           requestId: RQ00000000000000000000000000000002
           phoneNumber: '+12125550201'
-          region: US
+          country: US
+          region: CA
           numberType: CMRS
-          province: CA
           asOf: '2026-11-01T12:00:00Z'
         - status: ok
           requestId: RQ00000000000000000000000000000003
           phoneNumber: '+12125550202'
-          region: US
+          country: US
           numberType: fixed_line_or_mobile
           asOf: '2026-11-01T12:00:00Z'
           callerName: EXAMPLE BUSINESS
@@ -2709,11 +2701,11 @@ components:
         The answer to a carrier query. The status comes first; the other members
         describe the number that was looked up, and last is the answer's own
         value. A query that got no answer is a 503, not a 200 with another
-        status. The number's type and province come from the LRN data obtained
-        with the answer: when none was obtained, numberType gives the number's
-        range and province is left out.
+        status. Its region and numberType come from the LRN data obtained with
+        the answer: when none was obtained, region is left out and numberType
+        gives the number's range.
       additionalProperties: false
-      required: [status, requestId, phoneNumber, region, numberType, asOf]
+      required: [status, requestId, phoneNumber, country, numberType, asOf]
       properties:
         status:
           $ref: '#/components/schemas/AnswerStatus'
@@ -2721,12 +2713,12 @@ components:
           $ref: '#/components/schemas/RequestIdValue'
         phoneNumber:
           $ref: '#/components/schemas/PhoneNumber'
+        country:
+          $ref: '#/components/schemas/Country'
         region:
           $ref: '#/components/schemas/Region'
         numberType:
           $ref: '#/components/schemas/NumberType'
-        province:
-          $ref: '#/components/schemas/Province'
         extensionStripped:
           $ref: '#/components/schemas/ExtensionStripped'
         vanityConverted:
@@ -2745,15 +2737,15 @@ components:
         - status: ok
           requestId: RQ00000000000000000000000000000001
           phoneNumber: '+12125550200'
-          region: US
+          country: US
+          region: NY
           numberType: ILEC
-          province: NY
           asOf: '2026-11-01T12:00:00Z'
           ocn: '9101'
         - status: no_data
           requestId: RQ00000000000000000000000000000002
           phoneNumber: '+12125550201'
-          region: US
+          country: US
           numberType: fixed_line_or_mobile
           asOf: '2026-11-01T12:00:00Z'
     LrnLookup:
@@ -2762,11 +2754,10 @@ components:
         The answer to a routing query. The status comes first; the other members
         describe the number that was looked up, and last come the answer's own
         values. A query that got no answer is a 503, not a 200 with another
-        status. numberType comes from the LRN data; when none was obtained it
-        gives the number's range. state is the number's province, which the
-        caller-name and carrier answers name province.
+        status. Its region and numberType come from the LRN reply: when it gave
+        none, region is left out and numberType gives the number's range.
       additionalProperties: false
-      required: [status, requestId, phoneNumber, region, numberType, asOf]
+      required: [status, requestId, phoneNumber, country, numberType, asOf]
       properties:
         status:
           $ref: '#/components/schemas/AnswerStatus'
@@ -2774,6 +2765,8 @@ components:
           $ref: '#/components/schemas/RequestIdValue'
         phoneNumber:
           $ref: '#/components/schemas/PhoneNumber'
+        country:
+          $ref: '#/components/schemas/Country'
         region:
           $ref: '#/components/schemas/Region'
         numberType:
@@ -2792,15 +2785,6 @@ components:
           description: |
             The location routing number, present only when the status is ok.
           examples: ['2125550000']
-        state:
-          type: string
-          minLength: 2
-          maxLength: 2
-          pattern: '^[A-Z]{2}$'
-          description: |
-            The state or province of the number, present when the status is ok
-            and the reply gave one.
-          examples: [NY]
         lata:
           type: string
           maxLength: 8
@@ -2813,16 +2797,16 @@ components:
         - status: ok
           requestId: RQ00000000000000000000000000000001
           phoneNumber: '+12125550200'
-          region: US
+          country: US
+          region: NY
           numberType: RBOC
           asOf: '2026-11-01T12:00:00Z'
           lrn: '2125550000'
-          state: NY
           lata: '132'
         - status: inconclusive
           requestId: RQ00000000000000000000000000000002
           phoneNumber: '+12125550201'
-          region: US
+          country: US
           numberType: fixed_line_or_mobile
           asOf: '2026-11-01T12:00:00Z'
     EnrichmentLookup:
@@ -2833,12 +2817,14 @@ components:
         when the status is ok. A group that could not be answered says failed and
         holds no value. A query whose every group failed is a 503.
       additionalProperties: false
-      required: [requestId, phoneNumber, region, numberType, asOf, callerName, carrier, routing]
+      required: [requestId, phoneNumber, country, numberType, asOf, callerName, carrier, routing]
       properties:
         requestId:
           $ref: '#/components/schemas/RequestIdValue'
         phoneNumber:
           $ref: '#/components/schemas/PhoneNumber'
+        country:
+          $ref: '#/components/schemas/Country'
         region:
           $ref: '#/components/schemas/Region'
         numberType:
@@ -2858,7 +2844,7 @@ components:
       examples:
         - requestId: RQ00000000000000000000000000000001
           phoneNumber: '+12125550200'
-          region: US
+          country: US
           numberType: ILEC
           asOf: '2026-11-01T12:00:00Z'
           callerName:
@@ -3241,8 +3227,8 @@ components:
             pattern: '^[\s\S]*$'
             maxLength: 16777216
           example: |
-            "number","status","phoneNumber","region","numberType","extensionStripped","vanityConverted","asOf","callerNameStatus","callerNameValue","carrierStatus","carrierOCN","routingStatus","routingLRN","routingState","routingLATA"
-            "'+12125550200","answered","'+12125550200","US","ILEC","false","false","2026-11-01T12:00:00Z","","","ok","9101","","","",""
+            "number","status","phoneNumber","country","region","numberType","asOf","callerNameStatus","callerNameValue","carrierStatus","carrierOCN","routingStatus","routingLRN","routingLATA"
+            "'+12125550200","answered","'+12125550200","US","NY","ILEC","2026-11-01T12:00:00Z","","","ok","9101","","",""
         application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
           schema:
             type: string

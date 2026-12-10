@@ -24,8 +24,8 @@ description: "Bring caller-name, carrier, and routing data into your application
 				<p class="label">Returns</p>
 			</div>
 			<a class="drow" href="/products/caller-name-lookup/"><span class="drow__name">Caller Name Lookup</span><span class="drow__code">callerName</span></a>
-			<a class="drow" href="/products/carrier-lookup/"><span class="drow__name">Carrier Lookup</span><span class="drow__code">carrier</span></a>
-			<a class="drow" href="/products/lrn-lookup/"><span class="drow__name">LRN Lookup</span><span class="drow__code">routing</span></a>
+			<a class="drow" href="/products/carrier-lookup/"><span class="drow__name">Carrier Lookup</span><span class="drow__code">ocn</span></a>
+			<a class="drow" href="/products/lrn-lookup/"><span class="drow__name">LRN Lookup</span><span class="drow__code">lrn · lata</span></a>
 			<a class="drow" href="/products/phone-enrichment/"><span class="drow__name">{{ dot("dot--9") }}Phone Enrichment</span><span class="drow__code">all three</span></a>
 		</nav>
 	</div>
@@ -83,11 +83,12 @@ description: "Bring caller-name, carrier, and routing data into your application
 					<dd class="label">Description</dd>
 				</div>
 				<div class="fields__row"><dt class="fields__key">phoneNumber</dt><dd class="fields__desc">The submitted number, in E.164 form.</dd></div>
+				<div class="fields__row"><dt class="fields__key">country</dt><dd class="fields__desc">The number's country, by its two-letter code: US or CA.</dd></div>
+				<div class="fields__row"><dt class="fields__key">region</dt><dd class="fields__desc">The number's state or province, by its two-letter code, when the lookup obtained one.</dd></div>
 				<div class="fields__row"><dt class="fields__key">numberType</dt><dd class="fields__desc">The type of the company that holds the number, such as CMRS for a mobile carrier.</dd></div>
 				<div class="fields__row"><dt class="fields__key">callerName.value</dt><dd class="fields__desc">Available caller ID name.</dd></div>
 				<div class="fields__row"><dt class="fields__key">carrier.ocn</dt><dd class="fields__desc">Carrier identifier (Operating Company Number).</dd></div>
 				<div class="fields__row"><dt class="fields__key">routing.lrn</dt><dd class="fields__desc">Location Routing Number.</dd></div>
-				<div class="fields__row"><dt class="fields__key">routing.state</dt><dd class="fields__desc">State or province of the routing number.</dd></div>
 				<div class="fields__row"><dt class="fields__key">routing.lata</dt><dd class="fields__desc">Local Access and Transport Area.</dd></div>
 				<div class="fields__row"><dt class="fields__key">status</dt><dd class="fields__desc">In each group, how that group was answered.</dd></div>
 			</dl>

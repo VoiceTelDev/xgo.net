@@ -40,7 +40,7 @@ description: "Retrieve Location Routing Numbers and supported routing attributes
 							<div class="trace__content">
 								<div class="trace__field">
 									<p class="trace__name">Location Routing Number</p>
-									<p class="trace__key">routing.lrn</p>
+									<p class="trace__key">lrn</p>
 								</div>
 								<p class="trace__value trace__value--lg">2125550000</p>
 							</div>
@@ -50,7 +50,7 @@ description: "Retrieve Location Routing Numbers and supported routing attributes
 							<div class="trace__content">
 								<div class="trace__field">
 									<p class="trace__name">Routing attributes</p>
-									<p class="trace__key">routing.state · routing.lata</p>
+									<p class="trace__key">region · lata</p>
 								</div>
 								<p class="trace__value">NY · 132</p>
 							</div>
@@ -60,9 +60,9 @@ description: "Retrieve Location Routing Numbers and supported routing attributes
 							<div class="trace__content">
 								<div class="trace__field">
 									<p class="trace__name">Network identifier</p>
-									<p class="trace__key">carrier.ocn</p>
+									<p class="trace__key">numberType</p>
 								</div>
-								<p class="trace__value">9101</p>
+								<p class="trace__value">RBOC</p>
 							</div>
 						</div>
 					</div>
@@ -124,9 +124,9 @@ description: "Retrieve Location Routing Numbers and supported routing attributes
 		<div class="split__body">
 			<h2 id="get-title" class="h2">What LRN Lookup returns.</h2>
 			<ul class="returns">
-				<li class="returns__item returns__item--split"><span class="returns__name">{{ dot("dot--9") }}Location Routing Number</span><span class="returns__code">routing.lrn</span></li>
-				<li class="returns__item returns__item--split"><span class="returns__name">{{ dot("dot--9") }}Supported routing attributes</span><span class="returns__code">routing</span></li>
-				<li class="returns__item returns__item--split"><span class="returns__name">{{ dot("dot--9") }}Available network identifiers</span><span class="returns__code">carrier</span></li>
+				<li class="returns__item returns__item--split"><span class="returns__name">{{ dot("dot--9") }}Location Routing Number</span><span class="returns__code">lrn</span></li>
+				<li class="returns__item returns__item--split"><span class="returns__name">{{ dot("dot--9") }}Supported routing attributes</span><span class="returns__code">region · lata</span></li>
+				<li class="returns__item returns__item--split"><span class="returns__name">{{ dot("dot--9") }}Type of company holding the number</span><span class="returns__code">numberType</span></li>
 			</ul>
 		</div>
 	</div>
