@@ -68,7 +68,7 @@ description: "Bring caller-name, carrier, and routing data into your application
 			<p class="label split__label">Example API response</p>
 			<div class="split__body">
 				<h2 id="resp-title" class="h2">See what a lookup returns.</h2>
-				<p class="lede measure">The response to a Phone Enrichment lookup. Each group of fields carries its own status, and the billing member says what the query cost.</p>
+				<p class="lede measure">The response to a Phone Enrichment lookup. Each group of fields carries its own status.</p>
 			</div>
 		</div>
 		<div class="response">
@@ -83,15 +83,13 @@ description: "Bring caller-name, carrier, and routing data into your application
 					<dd class="label">Description</dd>
 				</div>
 				<div class="fields__row"><dt class="fields__key">phoneNumber</dt><dd class="fields__desc">The submitted number, in E.164 form.</dd></div>
-				<div class="fields__row"><dt class="fields__key">numberType</dt><dd class="fields__desc">The class of the number, such as mobile or fixed line.</dd></div>
+				<div class="fields__row"><dt class="fields__key">numberType</dt><dd class="fields__desc">The type of the company that holds the number, such as CMRS for a mobile carrier.</dd></div>
 				<div class="fields__row"><dt class="fields__key">callerName.value</dt><dd class="fields__desc">Available caller ID name.</dd></div>
-				<div class="fields__row"><dt class="fields__key">callerName.available</dt><dd class="fields__desc">Whether a caller ID name is available.</dd></div>
 				<div class="fields__row"><dt class="fields__key">carrier.ocn</dt><dd class="fields__desc">Carrier identifier (Operating Company Number).</dd></div>
 				<div class="fields__row"><dt class="fields__key">routing.lrn</dt><dd class="fields__desc">Location Routing Number.</dd></div>
 				<div class="fields__row"><dt class="fields__key">routing.state</dt><dd class="fields__desc">State or province of the routing number.</dd></div>
 				<div class="fields__row"><dt class="fields__key">routing.lata</dt><dd class="fields__desc">Local Access and Transport Area.</dd></div>
 				<div class="fields__row"><dt class="fields__key">status</dt><dd class="fields__desc">In each group, how that group was answered.</dd></div>
-				<div class="fields__row"><dt class="fields__key">billing.amountMicros</dt><dd class="fields__desc">What the query cost, in millionths of a dollar.</dd></div>
 			</dl>
 		</div>
 	</div>

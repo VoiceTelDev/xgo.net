@@ -188,12 +188,8 @@ describe("site build", () => {
 		for (const name of Object.keys(spec.webhooks)) {
 			expect(html).toContain(`<article id="event-${anchor(name)}" class="api-entry"`);
 		}
-		for (const code of spec.components.schemas.Billing.properties.reason.enum) {
-			expect(overview.content, code).toContain(
-				`<code class="api-fields__name">${code}</code>`
-			);
-		}
-		for (const code of spec.components.schemas.GroupStatus.enum) {
+		const { AnswerStatus, GroupStatus } = spec.components.schemas;
+		for (const code of new Set([...AnswerStatus.enum, ...GroupStatus.enum])) {
 			expect(overview.content, code).toContain(`<dt class="api-errors__status">${code}</dt>`);
 		}
 		for (const code of spec.components.schemas.Problem.properties.code.enum) {
@@ -220,29 +216,33 @@ describe("site build", () => {
 		expect(shown).toContain("spendCapMicros");
 	});
 
-	it("shows each lookup with a working request and the price list's charge", async () => {
+	it("shows each lookup with a working request and an answer that leads with its status", async () => {
 		const pages = await build();
-		const products = JSON.parse(readFileSync("src/_data/products.json", "utf8"));
 		const lookups = pages.find((p) => p.url === "/developers/api/lookups/").content;
 		const text = lookups.replace(/<[^>]+>/g, "").replaceAll("&quot;", '"');
 
-		for (const [id, product] of [
-			["lookup-caller-name", "cnam"],
-			["lookup-carrier", "carrier"],
-			["lookup-lrn", "lrn"],
-			["lookup-enrichment", "enrich"],
+		for (const [id, value] of [
+			["lookup-caller-name", '"callerName": "EXAMPLE BUSINESS"'],
+			["lookup-carrier", '"ocn": "9101"'],
+			["lookup-lrn", '"lrn": "2125550000"'],
 		]) {
 			const section = text.slice(text.indexOf(`/lookups/${id.replace("lookup-", "")}`));
-			const micros = Math.round(Number(products[product].price) * 1_000_000);
+			const answer = section.slice(section.indexOf("200 · application/json"));
 			expect(lookups).toContain(`<article id="${id}" class="api-entry"`);
-			expect(section, id).toContain(`"amountMicros": ${micros}`);
+			expect(answer, id).toMatch(/^200 · application\/json\s*\{\s*"status": "ok",/);
+			expect(answer.slice(0, answer.indexOf("}")), id).toContain(value);
 		}
+		// Every group of the Phone Enrichment example is answered, and no answer carries billing.
+		const enrichment = text.slice(text.indexOf("/lookups/enrichment"));
+		expect(lookups).toContain(`<article id="lookup-enrichment" class="api-entry"`);
+		expect(enrichment.match(/"status": "ok"/g)).toHaveLength(3);
+		expect(enrichment).not.toContain('"status": "failed"');
+		expect(text).not.toMatch(/amountMicros|"billing"|"source"|cacheAgeSeconds/);
 		expect(text).toContain(
 			'curl -X POST "https://api.xgo.net/v1/accounts/$XGO_ACCOUNT_ID/lookups/caller-name"'
 		);
 		expect(text).toContain('-H "Authorization: Bearer $XGO_API_KEY"');
 		expect(text).toContain("Needs a key with the lookup permission.");
-		expect(text).toContain('"reason": "combined_answered"');
 	});
 
 	it("shows every event on the Webhooks page with a type of its own", async () => {

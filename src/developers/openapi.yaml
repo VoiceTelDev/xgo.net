@@ -34,8 +34,7 @@ tags:
   - name: Lookups
     description: |
       One phone number at a time. A query is billed per query regardless of what
-      the answer contains; the response's billing member says whether this one
-      was billed and why.
+      the answer contains, and no answer says what its own query was billed.
   - name: Accounts
     description: |
       An account and its direct children. A key can manage its own account's
@@ -142,7 +141,10 @@ paths:
       operationId: lookupCallerName
       summary: Look up a caller name
       description: |
-        The CNAM caller name for a US or Canadian number.
+        The CNAM caller name for a US or Canadian number. The response's status
+        comes first: ok with the name as the callerName member, no_data when the
+        lookup found no name on record, or inconclusive when the source could not
+        say.
       tags: [Lookups]
       x-required-permission: lookup
       security:
@@ -186,7 +188,10 @@ paths:
       operationId: lookupCarrier
       summary: Look up a carrier
       description: |
-        The operating company number of the carrier serving a US or Canadian number.
+        The operating company number of the carrier serving a US or Canadian
+        number. The response's status comes first: ok with the carrier's number
+        as the ocn member, no_data when the lookup found no carrier on record, or
+        inconclusive when the source could not say.
       tags: [Lookups]
       x-required-permission: lookup
       security:
@@ -230,7 +235,9 @@ paths:
       operationId: lookupLrn
       summary: Look up routing
       description: |
-        The location routing number, state, and LATA of a US or Canadian number. Never served from a cache, because an LRN changes when a number ports.
+        The location routing number, state, and LATA of a US or Canadian number,
+        as the lrn, state and lata members when the status is ok. Never served
+        from a cache, because an LRN changes when a number ports.
       tags: [Lookups]
       x-required-permission: lookup
       security:
@@ -274,7 +281,10 @@ paths:
       operationId: lookupEnrichment
       summary: Look up everything about a number
       description: |
-        Caller name, carrier, and routing in one query. A group that could not be answered is marked in the response and is not billed.
+        Caller name, carrier, and routing in one query. The response's first
+        members describe the number, then comes each of the three groups: how it
+        was answered, and its value when the status is ok. A group that could not
+        be answered says failed and is not billed.
       tags: [Lookups]
       x-required-permission: lookup
       security:
@@ -2142,9 +2152,12 @@ components:
           nextAfter: null
     JobRow:
       type: object
-      description: One number's answer. A group is present when the job's product asks for it.
+      description: |
+        One number's answer. A group is present when the job's product asks for
+        it, and says how it was answered, then its value when that is ok. Nothing
+        in a row says where an answer came from or what the row was billed.
       additionalProperties: false
-      required: [row, status, phoneNumber, region, numberType, asOf, billing]
+      required: [row, status, phoneNumber, region, numberType, asOf]
       properties:
         row:
           type: integer
@@ -2157,7 +2170,9 @@ components:
           type: string
           enum: [answered, failed]
           maxLength: 8
-          description: Whether the upstream answered this number. A failed row is not billed.
+          description: |
+            Whether the upstream answered this number. A failed row is not
+            billed, and each of its groups says failed.
           examples: [answered]
         phoneNumber:
           $ref: '#/components/schemas/PhoneNumber'
@@ -2177,24 +2192,16 @@ components:
           $ref: '#/components/schemas/CarrierGroup'
         routing:
           $ref: '#/components/schemas/RoutingGroup'
-        billing:
-          $ref: '#/components/schemas/Billing'
       examples:
         - row: 0
           status: answered
           phoneNumber: '+12125550200'
           region: US
-          numberType: fixed_line_or_mobile
+          numberType: ILEC
           asOf: '2026-11-01T12:00:00Z'
           carrier:
             status: ok
-            source: upstream
             ocn: '9101'
-          billing:
-            billed: true
-            amountMicros: 1500
-            currency: USD
-            reason: upstream_data
     JobResults:
       type: object
       description: A page of a job's rows. Pages are as the job ran them, of up to 500 rows.
@@ -2487,64 +2494,44 @@ components:
         - phoneNumber: '(212) 555-0200'
     GroupStatus:
       type: string
-      enum: [ok, no_data, not_in_service, inconclusive, failed]
+      enum: [ok, no_data, inconclusive, failed]
       maxLength: 16
       description: |
-        How this group was answered. no_data is a definitive answer that the number
-        is valid and has none; not_in_service means it is not in service or not
-        allocated; inconclusive means the source could not say; failed means no
+        How this group was answered. ok means the group's value was found and is
+        in the group. no_data is a definitive answer that the number is valid and
+        has none. inconclusive means the source could not say. failed means no
         answer was received.
       examples: [ok]
-    GroupSource:
-      type: string
-      enum: [cache, upstream]
-      maxLength: 8
-      description: Whether the answer came from a stored answer or from the upstream source for this query.
-      examples: [upstream]
-    CacheAgeSeconds:
-      type: integer
-      format: int64
-      minimum: 0
-      maximum: 31536000
-      description: How old a stored answer is. Present only when the source is cache.
-      examples: [120]
     CallerNameGroup:
       type: object
-      description: The caller name of the number, when the status is ok.
+      description: |
+        The caller name of the number: how the group was answered, then the name
+        itself, which is present only when the status is ok.
       additionalProperties: false
-      required: [status, source]
+      required: [status]
       properties:
         status:
           $ref: '#/components/schemas/GroupStatus'
-        source:
-          $ref: '#/components/schemas/GroupSource'
-        cacheAgeSeconds:
-          $ref: '#/components/schemas/CacheAgeSeconds'
         value:
           type: string
           maxLength: 256
           pattern: '^[^\x00-\x1f]*$'
           description: The caller name. It comes from a third party; treat it as untrusted text.
           examples: [EXAMPLE BUSINESS]
-        available:
-          type: boolean
-          description: Whether a caller name is available for this number.
-          examples: [true]
       examples:
         - status: ok
-          source: upstream
           value: EXAMPLE BUSINESS
-          available: true
     CarrierGroup:
       type: object
-      description: The carrier serving the number, when the status is ok. It changes when a number ports, so it is never stored and its source is always upstream.
+      description: |
+        The carrier serving the number: how the group was answered, then its
+        operating company number, which is present only when the status is ok. It
+        changes when a number ports, so it is never stored.
       additionalProperties: false
-      required: [status, source]
+      required: [status]
       properties:
         status:
           $ref: '#/components/schemas/GroupStatus'
-        source:
-          $ref: '#/components/schemas/GroupSource'
         ocn:
           type: string
           maxLength: 16
@@ -2553,18 +2540,18 @@ components:
           examples: ['9101']
       examples:
         - status: ok
-          source: upstream
           ocn: '9101'
     RoutingGroup:
       type: object
-      description: How the number routes, when the status is ok. It is never stored, so its source is always upstream.
+      description: |
+        How the number routes: how the group was answered, then the routing,
+        which is present only when the status is ok. It is never stored, because
+        an LRN changes when a number ports.
       additionalProperties: false
-      required: [status, source]
+      required: [status]
       properties:
         status:
           $ref: '#/components/schemas/GroupStatus'
-        source:
-          $ref: '#/components/schemas/GroupSource'
         lrn:
           type: string
           minLength: 10
@@ -2577,7 +2564,9 @@ components:
           minLength: 2
           maxLength: 2
           pattern: '^[A-Z]{2}$'
-          description: The state or province of the routing number.
+          description: |
+            The state or province of the number, which the caller-name and carrier
+            answers name province.
           examples: [NY]
         lata:
           type: string
@@ -2587,51 +2576,29 @@ components:
           examples: ['132']
       examples:
         - status: ok
-          source: upstream
           lrn: '2125550000'
           state: NY
           lata: '132'
-    Billing:
-      type: object
-      description: Whether this query was billed, and why.
-      additionalProperties: false
-      required: [billed, amountMicros, currency, reason]
-      properties:
-        billed:
-          type: boolean
-          description: Whether the query is charged to the account.
-          examples: [true]
-        amountMicros:
-          type: integer
-          format: int64
-          minimum: 0
-          maximum: 1000000000
-          description: The charge in millionths of the currency unit, so 2500 is $0.0025 in USD; zero when not billed.
-          examples: [2500]
-        currency:
-          type: string
-          minLength: 3
-          maxLength: 3
-          pattern: '^[A-Z]{3}$'
-          description: The currency of the account's balance.
-          examples: [USD]
-        reason:
-          type: string
-          enum: [cached_answer, shared_answer, upstream_data, upstream_no_data, upstream_not_in_service, upstream_charged_inconclusive, upstream_inconclusive, upstream_failed, combined_answered, combined_partial, sandbox]
-          maxLength: 32
-          description: Why the query was or was not billed.
-          examples: [upstream_data]
-      examples:
-        - billed: true
-          amountMicros: 2500
-          currency: USD
-          reason: upstream_data
     NumberType:
       type: string
-      enum: [fixed_line, mobile, fixed_line_or_mobile, voip, unknown]
-      maxLength: 24
-      description: The class of the number.
-      examples: [mobile]
+      maxLength: 32
+      pattern: '^(?:[A-Za-z0-9]+(?: [A-Za-z0-9]+)*|fixed_line|mobile|fixed_line_or_mobile|voip|unknown)$'
+      description: |
+        The type of the company that holds the number, as the LRN data gives it
+        and spelled as that source spells it. Each source has a list of its own
+        that it does not publish; seen so far are CMRS (a commercial mobile
+        carrier), ILEC and RBOC. When no LRN reply gave one, the class
+        libphonenumber gives the number's range instead: fixed_line, mobile,
+        fixed_line_or_mobile, voip or unknown.
+      examples: [CMRS, ILEC, fixed_line_or_mobile]
+    Province:
+      type: string
+      maxLength: 2
+      pattern: '^[A-Z]{2}$'
+      description: |
+        The state or province of the number, by its two-letter code, as the LRN
+        reply gives it. Present only when the lookup obtained one.
+      examples: [NY]
     PhoneNumber:
       type: string
       minLength: 12
@@ -2666,12 +2633,29 @@ components:
       type: boolean
       description: Present and true when letters in the input were converted to digits.
       examples: [true]
+    AnswerStatus:
+      type: string
+      enum: [ok, no_data, inconclusive]
+      maxLength: 12
+      description: |
+        How a query with one field group was answered. ok means the answer was
+        found and is the response's own value. no_data means the lookup was made
+        and nothing is on record for the number. inconclusive means the source
+        could not say. A query that got no answer at all is a 503.
+      examples: [ok]
     CallerNameLookup:
       type: object
-      description: The answer to a caller name query.
+      description: |
+        The answer to a caller name query. The status comes first; the other
+        members describe the number that was looked up. A query that got no
+        answer is a 503, not a 200 with another status. The number's type and
+        province come from the LRN data obtained with the name: when none was
+        obtained, numberType gives the number's range and province is left out.
       additionalProperties: false
-      required: [requestId, phoneNumber, region, numberType, asOf, callerName, billing]
+      required: [status, requestId, phoneNumber, region, numberType, asOf]
       properties:
+        status:
+          $ref: '#/components/schemas/AnswerStatus'
         requestId:
           $ref: '#/components/schemas/RequestIdValue'
         phoneNumber:
@@ -2680,6 +2664,8 @@ components:
           $ref: '#/components/schemas/Region'
         numberType:
           $ref: '#/components/schemas/NumberType'
+        province:
+          $ref: '#/components/schemas/Province'
         extensionStripped:
           $ref: '#/components/schemas/ExtensionStripped'
         vanityConverted:
@@ -2687,31 +2673,50 @@ components:
         asOf:
           $ref: '#/components/schemas/AsOf'
         callerName:
-          $ref: '#/components/schemas/CallerNameGroup'
-        billing:
-          $ref: '#/components/schemas/Billing'
+          type: string
+          maxLength: 256
+          pattern: '^[^\x00-\x1f]*$'
+          description: |
+            The caller name, present only when the status is ok. It comes from a
+            third party; treat it as untrusted text.
+          examples: [EXAMPLE BUSINESS]
       examples:
-        - requestId: RQ00000000000000000000000000000001
+        - status: ok
+          requestId: RQ00000000000000000000000000000001
           phoneNumber: '+12125550200'
+          region: US
+          numberType: ILEC
+          province: NY
+          asOf: '2026-11-01T12:00:00Z'
+          callerName: EXAMPLE BUSINESS
+        - status: no_data
+          requestId: RQ00000000000000000000000000000002
+          phoneNumber: '+12125550201'
+          region: US
+          numberType: CMRS
+          province: CA
+          asOf: '2026-11-01T12:00:00Z'
+        - status: ok
+          requestId: RQ00000000000000000000000000000003
+          phoneNumber: '+12125550202'
           region: US
           numberType: fixed_line_or_mobile
           asOf: '2026-11-01T12:00:00Z'
-          callerName:
-            status: ok
-            source: upstream
-            value: EXAMPLE BUSINESS
-            available: true
-          billing:
-            billed: true
-            amountMicros: 2500
-            currency: USD
-            reason: upstream_data
+          callerName: EXAMPLE BUSINESS
     CarrierLookup:
       type: object
-      description: The answer to a carrier query.
+      description: |
+        The answer to a carrier query. The status comes first; the other members
+        describe the number that was looked up, and last is the answer's own
+        value. A query that got no answer is a 503, not a 200 with another
+        status. The number's type and province come from the LRN data obtained
+        with the answer: when none was obtained, numberType gives the number's
+        range and province is left out.
       additionalProperties: false
-      required: [requestId, phoneNumber, region, numberType, asOf, carrier, billing]
+      required: [status, requestId, phoneNumber, region, numberType, asOf]
       properties:
+        status:
+          $ref: '#/components/schemas/AnswerStatus'
         requestId:
           $ref: '#/components/schemas/RequestIdValue'
         phoneNumber:
@@ -2720,37 +2725,51 @@ components:
           $ref: '#/components/schemas/Region'
         numberType:
           $ref: '#/components/schemas/NumberType'
+        province:
+          $ref: '#/components/schemas/Province'
         extensionStripped:
           $ref: '#/components/schemas/ExtensionStripped'
         vanityConverted:
           $ref: '#/components/schemas/VanityConverted'
         asOf:
           $ref: '#/components/schemas/AsOf'
-        carrier:
-          $ref: '#/components/schemas/CarrierGroup'
-        billing:
-          $ref: '#/components/schemas/Billing'
+        ocn:
+          type: string
+          maxLength: 16
+          pattern: '^[0-9A-Za-z]+$'
+          description: |
+            The operating company number of the carrier serving the number,
+            present only when the status is ok.
+          examples: ['9101']
       examples:
-        - requestId: RQ00000000000000000000000000000001
+        - status: ok
+          requestId: RQ00000000000000000000000000000001
           phoneNumber: '+12125550200'
+          region: US
+          numberType: ILEC
+          province: NY
+          asOf: '2026-11-01T12:00:00Z'
+          ocn: '9101'
+        - status: no_data
+          requestId: RQ00000000000000000000000000000002
+          phoneNumber: '+12125550201'
           region: US
           numberType: fixed_line_or_mobile
           asOf: '2026-11-01T12:00:00Z'
-          carrier:
-            status: ok
-            source: upstream
-            ocn: '9101'
-          billing:
-            billed: true
-            amountMicros: 1500
-            currency: USD
-            reason: upstream_data
     LrnLookup:
       type: object
-      description: The answer to a routing query.
+      description: |
+        The answer to a routing query. The status comes first; the other members
+        describe the number that was looked up, and last come the answer's own
+        values. A query that got no answer is a 503, not a 200 with another
+        status. numberType comes from the LRN data; when none was obtained it
+        gives the number's range. state is the number's province, which the
+        caller-name and carrier answers name province.
       additionalProperties: false
-      required: [requestId, phoneNumber, region, numberType, asOf, routing, billing]
+      required: [status, requestId, phoneNumber, region, numberType, asOf]
       properties:
+        status:
+          $ref: '#/components/schemas/AnswerStatus'
         requestId:
           $ref: '#/components/schemas/RequestIdValue'
         phoneNumber:
@@ -2765,32 +2784,56 @@ components:
           $ref: '#/components/schemas/VanityConverted'
         asOf:
           $ref: '#/components/schemas/AsOf'
-        routing:
-          $ref: '#/components/schemas/RoutingGroup'
-        billing:
-          $ref: '#/components/schemas/Billing'
+        lrn:
+          type: string
+          minLength: 10
+          maxLength: 10
+          pattern: '^[0-9]{10}$'
+          description: |
+            The location routing number, present only when the status is ok.
+          examples: ['2125550000']
+        state:
+          type: string
+          minLength: 2
+          maxLength: 2
+          pattern: '^[A-Z]{2}$'
+          description: |
+            The state or province of the number, present when the status is ok
+            and the reply gave one.
+          examples: [NY]
+        lata:
+          type: string
+          maxLength: 8
+          pattern: '^[0-9]+$'
+          description: |
+            The local access and transport area, present when the status is ok
+            and the reply gave one.
+          examples: ['132']
       examples:
-        - requestId: RQ00000000000000000000000000000001
+        - status: ok
+          requestId: RQ00000000000000000000000000000001
           phoneNumber: '+12125550200'
           region: US
-          numberType: mobile
+          numberType: RBOC
           asOf: '2026-11-01T12:00:00Z'
-          routing:
-            status: ok
-            source: upstream
-            lrn: '2125550000'
-            state: NY
-            lata: '132'
-          billing:
-            billed: true
-            amountMicros: 1500
-            currency: USD
-            reason: upstream_data
+          lrn: '2125550000'
+          state: NY
+          lata: '132'
+        - status: inconclusive
+          requestId: RQ00000000000000000000000000000002
+          phoneNumber: '+12125550201'
+          region: US
+          numberType: fixed_line_or_mobile
+          asOf: '2026-11-01T12:00:00Z'
     EnrichmentLookup:
       type: object
-      description: The answer to a combined query. A group that could not be answered carries its status and no data.
+      description: |
+        The answer to a combined query. The members that describe the number come
+        first, then each of the three groups: how it was answered, and its value
+        when the status is ok. A group that could not be answered says failed and
+        holds no value. A query whose every group failed is a 503.
       additionalProperties: false
-      required: [requestId, phoneNumber, region, numberType, asOf, callerName, carrier, routing, billing]
+      required: [requestId, phoneNumber, region, numberType, asOf, callerName, carrier, routing]
       properties:
         requestId:
           $ref: '#/components/schemas/RequestIdValue'
@@ -2812,32 +2855,20 @@ components:
           $ref: '#/components/schemas/CarrierGroup'
         routing:
           $ref: '#/components/schemas/RoutingGroup'
-        billing:
-          $ref: '#/components/schemas/Billing'
       examples:
         - requestId: RQ00000000000000000000000000000001
           phoneNumber: '+12125550200'
           region: US
-          numberType: mobile
+          numberType: ILEC
           asOf: '2026-11-01T12:00:00Z'
           callerName:
             status: ok
-            source: cache
-            cacheAgeSeconds: 120
             value: EXAMPLE BUSINESS
-            available: true
           carrier:
             status: ok
-            source: upstream
             ocn: '9101'
           routing:
             status: failed
-            source: upstream
-          billing:
-            billed: true
-            amountMicros: 3500
-            currency: USD
-            reason: combined_partial
     Health:
       type: object
       description: Aggregate health response with no dependency names or diagnostic details.
@@ -3210,8 +3241,8 @@ components:
             pattern: '^[\s\S]*$'
             maxLength: 16777216
           example: |
-            "number","status","phoneNumber","region","numberType","extensionStripped","vanityConverted","asOf","callerNameStatus","callerNameSource","callerNameCacheAgeSeconds","callerNameValue","callerNameAvailable","carrierStatus","carrierSource","carrierOCN","routingStatus","routingSource","routingLRN","routingState","routingLATA","billingBilled","billingAmountMicros","billingCurrency","billingReason"
-            "'+12125550200","answered","'+12125550200","US","fixed_line_or_mobile","false","false","2026-11-01T12:00:00Z","","","","","","ok","upstream","9101","","","","","","true","1500","USD","upstream_data"
+            "number","status","phoneNumber","region","numberType","extensionStripped","vanityConverted","asOf","callerNameStatus","callerNameValue","carrierStatus","carrierOCN","routingStatus","routingLRN","routingState","routingLATA"
+            "'+12125550200","answered","'+12125550200","US","ILEC","false","false","2026-11-01T12:00:00Z","","","ok","9101","","","",""
         application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
           schema:
             type: string

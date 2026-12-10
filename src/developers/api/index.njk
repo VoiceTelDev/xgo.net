@@ -119,7 +119,8 @@ description: "Reference for the xGO API: authentication, phone number formats, b
 			<section id="answers" class="api-entry api-entry--wide" aria-labelledby="answers-title">
 				<div class="api-entry__doc">
 					<h2 id="answers-title" class="h3 api-entry__title">Answers</h2>
-					<p class="text-sm">A lookup answers in groups: <code>callerName</code>, <code>carrier</code>, and <code>routing</code>. A single lookup returns its one group and Phone Enrichment returns all three. Each group carries a <code>status</code>, and its data only when the status is <code>ok</code>.</p>
+					<p class="text-sm">A caller name, carrier, or LRN lookup answers with its <code>status</code> first, then the number, then the answer itself when the status is <code>ok</code>: <code>callerName</code>, <code>ocn</code>, or <code>lrn</code> with <code>state</code> and <code>lata</code>.</p>
+					<p class="text-sm">Phone Enrichment answers with the number, then three groups: <code>callerName</code>, <code>carrier</code>, and <code>routing</code>. Each group carries its own <code>status</code>, and its data only when that status is <code>ok</code>.</p>
 					<dl class="api-errors">
 						{%- for status in api.statuses %}
 						<div class="api-errors__row api-errors__row--wide">
@@ -128,37 +129,18 @@ description: "Reference for the xGO API: authentication, phone number formats, b
 						</div>
 						{%- endfor %}
 					</dl>
-					<p class="text-sm">Each group also names its <code>source</code>. A caller name can come from a stored answer, in which case <code>cacheAgeSeconds</code> says how old it is. Carrier and routing change when a number ports, so they are fetched fresh on every query.</p>
+					<p class="text-sm">A lookup that gets no answer at all returns a <code>503</code> with the code <code>upstream_unavailable</code>. In Phone Enrichment, a group that got no answer says <code>failed</code> while the others are answered, and the lookup returns a <code>503</code> only when every group failed.</p>
+					<p class="text-sm"><code>numberType</code> is the type of the company that holds the number, as its routing data spells it: for example <code>CMRS</code>, a commercial mobile carrier, or <code>ILEC</code> or <code>RBOC</code>. When no routing data was obtained, it is the class of the number's range instead, such as <code>fixed_line_or_mobile</code>. The caller name and carrier answers also carry <code>province</code>, the number's state or province, when the lookup obtained one.</p>
+					<p class="text-sm">Carrier and routing change when a number ports, so they are fetched fresh on every query.</p>
 				</div>
 			</section>
 
 			<section id="billing" class="api-entry api-entry--wide" aria-labelledby="billing-title">
 				<div class="api-entry__doc">
 					<h2 id="billing-title" class="h3 api-entry__title">Billing</h2>
-					<p class="text-sm">Each query is charged on its own, whatever its answer holds. A repeated number is a new query. Every lookup response carries a <code>billing</code> member that says whether this query was charged, how much, and why.</p>
-					<p class="text-sm"><code>amountMicros</code> is the charge in millionths of a dollar, so <code>{{ api.samplePrice.micros }}</code> is ${{ api.samplePrice.dollars }}. A lookup that ends in an error response is not charged. Prices are on the <a class="api-link" href="/pricing/">pricing page</a>.</p>
-					<div class="table-card api-fields">
-						<div class="table-card__scroll">
-							<table class="data-table data-table--sans api-fields__table" aria-label="Billing reasons">
-								<thead>
-									<tr>
-										<th scope="col">Reason</th>
-										<th scope="col">Charged</th>
-										<th scope="col">Meaning</th>
-									</tr>
-								</thead>
-								<tbody>
-									{%- for reason in api.reasons %}
-									<tr>
-										<td class="api-fields__key"><code class="api-fields__name">{{ reason.code }}</code></td>
-										<td class="api-fields__flag">{{ reason.billed }}</td>
-										<td class="api-fields__desc"><p>{{ reason.text }}</p></td>
-									</tr>
-									{%- endfor %}
-								</tbody>
-							</table>
-						</div>
-					</div>
+					<p class="text-sm">Each query is charged on its own, whatever its answer holds: a lookup that finds nothing is charged too, and a repeated number is a new query. Each lookup is charged its product's price, listed on the <a class="api-link" href="/pricing/">pricing page</a>.</p>
+					<p class="text-sm">Phone Enrichment is charged its own price when every group says <code>ok</code> or <code>no_data</code>. Otherwise each group that got an answer is charged at its own lookup's price, and a group that says <code>failed</code> is not charged.</p>
+					<p class="text-sm">A lookup that ends in an error response, a <code>503</code> included, is not charged. The response does not say what the query cost: the Usage page in your <a class="api-link" href="{{ build.portal }}">xGO dashboard</a> shows what the account looked up and spent, day by day.</p>
 				</div>
 			</section>
 
