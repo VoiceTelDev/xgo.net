@@ -39,18 +39,21 @@ function lookupExamples(spec) {
 	const callerName = exampleOf(spec, schemas.CallerNameLookup);
 	const carrier = exampleOf(spec, schemas.CarrierLookup);
 	const lrn = exampleOf(spec, schemas.LrnLookup);
-	// The enrichment response names the number's state in its routing group only.
-	const { requestId, phoneNumber, region, numberType, asOf } = callerName;
+	// The enrichment response describes the number as the single lookups do: by country, by region
+	// when one was obtained, and by type. The state or province is that region, so the routing
+	// group says the routing number and the LATA only.
+	const { requestId, phoneNumber, country, region, numberType, asOf } = callerName;
 	return {
 		lookupEnrichment: {
 			requestId,
 			phoneNumber,
+			country,
 			region,
 			numberType,
 			asOf,
 			callerName: { status: callerName.status, value: callerName.callerName },
 			carrier: { status: carrier.status, ocn: carrier.ocn },
-			routing: { status: lrn.status, lrn: lrn.lrn, state: lrn.state, lata: lrn.lata },
+			routing: { status: lrn.status, lrn: lrn.lrn, lata: lrn.lata },
 		},
 	};
 }

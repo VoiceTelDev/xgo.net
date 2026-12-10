@@ -11,6 +11,11 @@ info:
     certificate challenges and refuses every other request with a 400
     `https_required` problem; it never redirects.
 
+    A path the API does not have is a 404 `not_found` problem. A path it
+    has, asked for with a method it does not serve, is a 405
+    `method_not_allowed` problem; its `Allow` header names the methods it
+    does serve.
+
     Every response carries a server-generated `Request-Id` header. Every error
     is an RFC 9457 problem document with a machine-readable `code`.
 
@@ -373,7 +378,7 @@ paths:
         '403':
           $ref: '#/components/responses/ManagementForbidden'
         '409':
-          $ref: '#/components/responses/ManagementConflict'
+          $ref: '#/components/responses/AccountClosed'
         '429':
           $ref: '#/components/responses/RateLimited'
         '500':
@@ -401,7 +406,7 @@ paths:
         '403':
           $ref: '#/components/responses/ManagementForbidden'
         '409':
-          $ref: '#/components/responses/ManagementConflict'
+          $ref: '#/components/responses/AccountClosed'
         '429':
           $ref: '#/components/responses/RateLimited'
         '500':
@@ -431,7 +436,7 @@ paths:
         '403':
           $ref: '#/components/responses/ManagementForbidden'
         '409':
-          $ref: '#/components/responses/ManagementConflict'
+          $ref: '#/components/responses/OpenSubaccounts'
         '429':
           $ref: '#/components/responses/RateLimited'
         '500':
@@ -488,7 +493,7 @@ paths:
         '403':
           $ref: '#/components/responses/ManagementForbidden'
         '409':
-          $ref: '#/components/responses/ManagementConflict'
+          $ref: '#/components/responses/SubaccountConflict'
         '429':
           $ref: '#/components/responses/RateLimited'
         '500':
@@ -548,7 +553,7 @@ paths:
         '403':
           $ref: '#/components/responses/CreateApiKeyForbidden'
         '409':
-          $ref: '#/components/responses/ManagementConflict'
+          $ref: '#/components/responses/KeyAccountConflict'
         '429':
           $ref: '#/components/responses/RateLimited'
         '500':
@@ -642,7 +647,7 @@ paths:
         '404':
           $ref: '#/components/responses/KeyNotFound'
         '409':
-          $ref: '#/components/responses/ManagementConflict'
+          $ref: '#/components/responses/KeyExpired'
         '429':
           $ref: '#/components/responses/RateLimited'
         '500':
@@ -755,11 +760,11 @@ paths:
         '202':
           $ref: '#/components/responses/JobAccepted'
         '400':
-          $ref: '#/components/responses/InvalidLookup'
+          $ref: '#/components/responses/InvalidJobRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/ManagementForbidden'
+          $ref: '#/components/responses/JobForbidden'
         '409':
           $ref: '#/components/responses/JobConflict'
         '429':
@@ -788,7 +793,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/ManagementForbidden'
+          $ref: '#/components/responses/JobForbidden'
         '429':
           $ref: '#/components/responses/RateLimited'
         '500':
@@ -824,11 +829,11 @@ paths:
         '202':
           $ref: '#/components/responses/UploadAccepted'
         '400':
-          $ref: '#/components/responses/InvalidLookup'
+          $ref: '#/components/responses/InvalidUploadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/ManagementForbidden'
+          $ref: '#/components/responses/JobForbidden'
         '409':
           $ref: '#/components/responses/JobConflict'
         '429':
@@ -857,7 +862,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/ManagementForbidden'
+          $ref: '#/components/responses/JobForbidden'
         '404':
           $ref: '#/components/responses/JobNotFound'
         '429':
@@ -886,7 +891,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/ManagementForbidden'
+          $ref: '#/components/responses/JobForbidden'
         '404':
           $ref: '#/components/responses/JobNotFound'
         '409':
@@ -917,7 +922,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/ManagementForbidden'
+          $ref: '#/components/responses/JobForbidden'
         '404':
           $ref: '#/components/responses/JobNotFound'
         '429':
@@ -946,7 +951,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/ManagementForbidden'
+          $ref: '#/components/responses/JobForbidden'
         '404':
           $ref: '#/components/responses/JobNotFound'
         '409':
@@ -977,7 +982,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/ManagementForbidden'
+          $ref: '#/components/responses/JobForbidden'
         '404':
           $ref: '#/components/responses/JobNotFound'
         '409':
@@ -1009,7 +1014,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/ManagementForbidden'
+          $ref: '#/components/responses/JobForbidden'
         '404':
           $ref: '#/components/responses/JobNotFound'
         '410':
@@ -1051,7 +1056,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          $ref: '#/components/responses/ManagementForbidden'
+          $ref: '#/components/responses/JobForbidden'
         '404':
           $ref: '#/components/responses/JobNotFound'
         '410':
@@ -1110,7 +1115,7 @@ paths:
         '403':
           $ref: '#/components/responses/ManagementForbidden'
         '409':
-          $ref: '#/components/responses/ManagementConflict'
+          $ref: '#/components/responses/AccountClosed'
         '429':
           $ref: '#/components/responses/RateLimited'
         '500':
@@ -1137,7 +1142,7 @@ paths:
         '403':
           $ref: '#/components/responses/ManagementForbidden'
         '409':
-          $ref: '#/components/responses/ManagementConflict'
+          $ref: '#/components/responses/AccountClosed'
         '429':
           $ref: '#/components/responses/RateLimited'
         '500':
@@ -1221,7 +1226,7 @@ paths:
         '403':
           $ref: '#/components/responses/ManagementForbidden'
         '409':
-          $ref: '#/components/responses/ManagementConflict'
+          $ref: '#/components/responses/AccountClosed'
         '429':
           $ref: '#/components/responses/RateLimited'
         '500':
@@ -2155,9 +2160,11 @@ components:
       description: |
         One number's answer. A group is present when the job's product asks for
         it, and says how it was answered, then its value when that is ok. Nothing
-        in a row says where an answer came from or what the row was billed.
+        in a row says where an answer came from or what the row was billed. The
+        two flags of a single answer are not here: a job's numbers are normalised
+        when they are uploaded, so there is nothing to strip or convert.
       additionalProperties: false
-      required: [row, status, phoneNumber, region, numberType, asOf]
+      required: [row, status, phoneNumber, country, numberType, asOf]
       properties:
         row:
           type: integer
@@ -2176,14 +2183,12 @@ components:
           examples: [answered]
         phoneNumber:
           $ref: '#/components/schemas/PhoneNumber'
+        country:
+          $ref: '#/components/schemas/Country'
         region:
           $ref: '#/components/schemas/Region'
         numberType:
           $ref: '#/components/schemas/NumberType'
-        extensionStripped:
-          $ref: '#/components/schemas/ExtensionStripped'
-        vanityConverted:
-          $ref: '#/components/schemas/VanityConverted'
         asOf:
           $ref: '#/components/schemas/AsOf'
         callerName:
@@ -2196,7 +2201,8 @@ components:
         - row: 0
           status: answered
           phoneNumber: '+12125550200'
-          region: US
+          country: US
+          region: NY
           numberType: ILEC
           asOf: '2026-11-01T12:00:00Z'
           carrier:
@@ -2559,15 +2565,6 @@ components:
           pattern: '^[0-9]{10}$'
           description: The location routing number.
           examples: ['2125550000']
-        state:
-          type: string
-          minLength: 2
-          maxLength: 2
-          pattern: '^[A-Z]{2}$'
-          description: |
-            The state or province of the number, which the caller-name and carrier
-            answers name province.
-          examples: [NY]
         lata:
           type: string
           maxLength: 8
@@ -2577,28 +2574,20 @@ components:
       examples:
         - status: ok
           lrn: '2125550000'
-          state: NY
           lata: '132'
     NumberType:
       type: string
-      maxLength: 32
-      pattern: '^(?:[A-Za-z0-9]+(?: [A-Za-z0-9]+)*|fixed_line|mobile|fixed_line_or_mobile|voip|unknown)$'
+      maxLength: 64
+      pattern: '^[^\x00-\x1f]*$'
       description: |
-        The type of the company that holds the number, as the LRN data gives it
-        and spelled as that source spells it. Each source has a list of its own
-        that it does not publish; seen so far are CMRS (a commercial mobile
-        carrier), ILEC and RBOC. When no LRN reply gave one, the class
-        libphonenumber gives the number's range instead: fixed_line, mobile,
-        fixed_line_or_mobile, voip or unknown.
+        The type of the company that holds the number, as the LRN reply gives
+        it and spelled as that source spells it. Each source has a list of its
+        own that it does not publish; seen so far are CMRS (a commercial mobile
+        carrier), ILEC and RBOC. A type is passed on as it comes, with control
+        characters removed and up to 64 characters. When no LRN reply gave one
+        that could be used, the class libphonenumber gives the number's range
+        instead: fixed_line, mobile, fixed_line_or_mobile, voip or unknown.
       examples: [CMRS, ILEC, fixed_line_or_mobile]
-    Province:
-      type: string
-      maxLength: 2
-      pattern: '^[A-Z]{2}$'
-      description: |
-        The state or province of the number, by its two-letter code, as the LRN
-        reply gives it. Present only when the lookup obtained one.
-      examples: [NY]
     PhoneNumber:
       type: string
       minLength: 12
@@ -2606,12 +2595,20 @@ components:
       pattern: '^\+1[0-9]{10}$'
       description: The number in E.164 form.
       examples: ['+12125550200']
-    Region:
+    Country:
       type: string
       enum: [US, CA]
       maxLength: 2
-      description: The country of the number.
+      description: The country of the number, by its two-letter code.
       examples: [US]
+    Region:
+      type: string
+      maxLength: 2
+      pattern: '^[A-Z]{2}$'
+      description: |
+        The state or province of the number, by its two-letter code, as the LRN
+        reply gives it. Present only when the lookup obtained one.
+      examples: [NY]
     AsOf:
       type: string
       format: date-time
@@ -2648,11 +2645,11 @@ components:
       description: |
         The answer to a caller name query. The status comes first; the other
         members describe the number that was looked up. A query that got no
-        answer is a 503, not a 200 with another status. The number's type and
-        province come from the LRN data obtained with the name: when none was
-        obtained, numberType gives the number's range and province is left out.
+        answer is a 503, not a 200 with another status. Its region and
+        numberType come from the LRN data obtained with the name: when none was
+        obtained, region is left out and numberType gives the number's range.
       additionalProperties: false
-      required: [status, requestId, phoneNumber, region, numberType, asOf]
+      required: [status, requestId, phoneNumber, country, numberType, asOf]
       properties:
         status:
           $ref: '#/components/schemas/AnswerStatus'
@@ -2660,12 +2657,12 @@ components:
           $ref: '#/components/schemas/RequestIdValue'
         phoneNumber:
           $ref: '#/components/schemas/PhoneNumber'
+        country:
+          $ref: '#/components/schemas/Country'
         region:
           $ref: '#/components/schemas/Region'
         numberType:
           $ref: '#/components/schemas/NumberType'
-        province:
-          $ref: '#/components/schemas/Province'
         extensionStripped:
           $ref: '#/components/schemas/ExtensionStripped'
         vanityConverted:
@@ -2684,22 +2681,22 @@ components:
         - status: ok
           requestId: RQ00000000000000000000000000000001
           phoneNumber: '+12125550200'
-          region: US
+          country: US
+          region: NY
           numberType: ILEC
-          province: NY
           asOf: '2026-11-01T12:00:00Z'
           callerName: EXAMPLE BUSINESS
         - status: no_data
           requestId: RQ00000000000000000000000000000002
           phoneNumber: '+12125550201'
-          region: US
+          country: US
+          region: CA
           numberType: CMRS
-          province: CA
           asOf: '2026-11-01T12:00:00Z'
         - status: ok
           requestId: RQ00000000000000000000000000000003
           phoneNumber: '+12125550202'
-          region: US
+          country: US
           numberType: fixed_line_or_mobile
           asOf: '2026-11-01T12:00:00Z'
           callerName: EXAMPLE BUSINESS
@@ -2709,11 +2706,11 @@ components:
         The answer to a carrier query. The status comes first; the other members
         describe the number that was looked up, and last is the answer's own
         value. A query that got no answer is a 503, not a 200 with another
-        status. The number's type and province come from the LRN data obtained
-        with the answer: when none was obtained, numberType gives the number's
-        range and province is left out.
+        status. Its region and numberType come from the LRN data obtained with
+        the answer: when none was obtained, region is left out and numberType
+        gives the number's range.
       additionalProperties: false
-      required: [status, requestId, phoneNumber, region, numberType, asOf]
+      required: [status, requestId, phoneNumber, country, numberType, asOf]
       properties:
         status:
           $ref: '#/components/schemas/AnswerStatus'
@@ -2721,12 +2718,12 @@ components:
           $ref: '#/components/schemas/RequestIdValue'
         phoneNumber:
           $ref: '#/components/schemas/PhoneNumber'
+        country:
+          $ref: '#/components/schemas/Country'
         region:
           $ref: '#/components/schemas/Region'
         numberType:
           $ref: '#/components/schemas/NumberType'
-        province:
-          $ref: '#/components/schemas/Province'
         extensionStripped:
           $ref: '#/components/schemas/ExtensionStripped'
         vanityConverted:
@@ -2745,15 +2742,15 @@ components:
         - status: ok
           requestId: RQ00000000000000000000000000000001
           phoneNumber: '+12125550200'
-          region: US
+          country: US
+          region: NY
           numberType: ILEC
-          province: NY
           asOf: '2026-11-01T12:00:00Z'
           ocn: '9101'
         - status: no_data
           requestId: RQ00000000000000000000000000000002
           phoneNumber: '+12125550201'
-          region: US
+          country: US
           numberType: fixed_line_or_mobile
           asOf: '2026-11-01T12:00:00Z'
     LrnLookup:
@@ -2762,11 +2759,10 @@ components:
         The answer to a routing query. The status comes first; the other members
         describe the number that was looked up, and last come the answer's own
         values. A query that got no answer is a 503, not a 200 with another
-        status. numberType comes from the LRN data; when none was obtained it
-        gives the number's range. state is the number's province, which the
-        caller-name and carrier answers name province.
+        status. Its region and numberType come from the LRN reply: when it gave
+        none, region is left out and numberType gives the number's range.
       additionalProperties: false
-      required: [status, requestId, phoneNumber, region, numberType, asOf]
+      required: [status, requestId, phoneNumber, country, numberType, asOf]
       properties:
         status:
           $ref: '#/components/schemas/AnswerStatus'
@@ -2774,6 +2770,8 @@ components:
           $ref: '#/components/schemas/RequestIdValue'
         phoneNumber:
           $ref: '#/components/schemas/PhoneNumber'
+        country:
+          $ref: '#/components/schemas/Country'
         region:
           $ref: '#/components/schemas/Region'
         numberType:
@@ -2792,15 +2790,6 @@ components:
           description: |
             The location routing number, present only when the status is ok.
           examples: ['2125550000']
-        state:
-          type: string
-          minLength: 2
-          maxLength: 2
-          pattern: '^[A-Z]{2}$'
-          description: |
-            The state or province of the number, present when the status is ok
-            and the reply gave one.
-          examples: [NY]
         lata:
           type: string
           maxLength: 8
@@ -2813,16 +2802,16 @@ components:
         - status: ok
           requestId: RQ00000000000000000000000000000001
           phoneNumber: '+12125550200'
-          region: US
+          country: US
+          region: NY
           numberType: RBOC
           asOf: '2026-11-01T12:00:00Z'
           lrn: '2125550000'
-          state: NY
           lata: '132'
         - status: inconclusive
           requestId: RQ00000000000000000000000000000002
           phoneNumber: '+12125550201'
-          region: US
+          country: US
           numberType: fixed_line_or_mobile
           asOf: '2026-11-01T12:00:00Z'
     EnrichmentLookup:
@@ -2833,12 +2822,14 @@ components:
         when the status is ok. A group that could not be answered says failed and
         holds no value. A query whose every group failed is a 503.
       additionalProperties: false
-      required: [requestId, phoneNumber, region, numberType, asOf, callerName, carrier, routing]
+      required: [requestId, phoneNumber, country, numberType, asOf, callerName, carrier, routing]
       properties:
         requestId:
           $ref: '#/components/schemas/RequestIdValue'
         phoneNumber:
           $ref: '#/components/schemas/PhoneNumber'
+        country:
+          $ref: '#/components/schemas/Country'
         region:
           $ref: '#/components/schemas/Region'
         numberType:
@@ -2858,7 +2849,7 @@ components:
       examples:
         - requestId: RQ00000000000000000000000000000001
           phoneNumber: '+12125550200'
-          region: US
+          country: US
           numberType: ILEC
           asOf: '2026-11-01T12:00:00Z'
           callerName:
@@ -2929,7 +2920,7 @@ components:
     EventReceived:
       description: Received. Any 2xx ends the attempts. Anything else, or no answer, means another attempt later.
     JobNotFound:
-      description: No such job on this account. A job on another account, and a live job asked for with a sandbox key or the other way round, get the same response.
+      description: No such job on this account (not_found). A job on another account, a job that is not an upload asked for as one, and a live job asked for with a sandbox key or the other way round, get the same response.
       headers:
         Request-Id:
           $ref: '#/components/headers/RequestId'
@@ -3241,8 +3232,8 @@ components:
             pattern: '^[\s\S]*$'
             maxLength: 16777216
           example: |
-            "number","status","phoneNumber","region","numberType","extensionStripped","vanityConverted","asOf","callerNameStatus","callerNameValue","carrierStatus","carrierOCN","routingStatus","routingLRN","routingState","routingLATA"
-            "'+12125550200","answered","'+12125550200","US","ILEC","false","false","2026-11-01T12:00:00Z","","","ok","9101","","","",""
+            "number","status","phoneNumber","country","region","numberType","asOf","callerNameStatus","callerNameValue","carrierStatus","carrierOCN","routingStatus","routingLRN","routingLATA"
+            "'+12125550200","answered","'+12125550200","US","NY","ILEC","2026-11-01T12:00:00Z","","","ok","9101","","",""
         application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
           schema:
             type: string
@@ -3319,7 +3310,7 @@ components:
           example:
             secret: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
     InvalidLookup:
-      description: The request was malformed (invalid_request), or the number cannot be looked up, with a code saying why. It is not billed and never reaches the upstream.
+      description: The request was malformed (invalid_request), or the number cannot be looked up, with a code saying why (invalid_phone_number, unsupported_region, unsupported_number_type, reserved_number, unassigned_area_code). It is not billed and never reaches the upstream.
       headers:
         Request-Id:
           $ref: '#/components/headers/RequestId'
@@ -3339,8 +3330,50 @@ components:
             status: 400
             code: invalid_phone_number
             requestId: RQ00000000000000000000000000000001
+    InvalidJobRequest:
+      description: The request was malformed (invalid_request), or none of its numbers could be looked up, with the code of the first that could not (invalid_phone_number, unsupported_region, unsupported_number_type, reserved_number, unassigned_area_code). No job was made and nothing is billed.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Bad Request
+            status: 400
+            code: invalid_request
+            requestId: RQ00000000000000000000000000000001
+    InvalidUploadRequest:
+      description: The request was malformed (invalid_request), because its product, its Content-Type, its Idempotency-Key or its file was not as this operation takes them, or the file had no rows. Nothing was stored.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Bad Request
+            status: 400
+            code: invalid_request
+            requestId: RQ00000000000000000000000000000001
     Unauthorized:
-      description: The credentials were missing or wrong (unauthorized), or are right but the key or an account above it cannot be used, with a code saying why.
+      description: The credentials were missing or wrong (unauthorized). Or they are right, but the key is paused (key_paused) or has expired (key_expired), or an account that matters here is paused (account_paused) or closed (account_closed), whether the key's own, one above it, or the one in the path.
       headers:
         Request-Id:
           $ref: '#/components/headers/RequestId'
@@ -3384,7 +3417,7 @@ components:
             code: insufficient_balance
             requestId: RQ00000000000000000000000000000001
     Forbidden:
-      description: The account in the path is outside the key's tree or does not exist (account_forbidden), the key lacks the lookup permission (permission_denied), the key cannot be used from this address (address_not_allowed), or the account's mobile is not verified (verification_required).
+      description: The account in the path is outside the key's tree, does not exist, or is not the account that owns a sandbox key (account_forbidden); the key lacks the lookup permission (permission_denied); the key cannot be used from this address (address_not_allowed); or the account's mobile is not verified (verification_required).
       headers:
         Request-Id:
           $ref: '#/components/headers/RequestId'
@@ -3425,6 +3458,27 @@ components:
             status: 403
             code: permission_denied
             requestId: RQ00000000000000000000000000000001
+    JobForbidden:
+      description: The account in the path is outside the key's tree, does not exist, or is not the account that owns a sandbox key (account_forbidden); the key lacks the permission this operation needs (permission_denied); or the key cannot be used from this address (address_not_allowed).
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Forbidden
+            status: 403
+            code: account_forbidden
+            requestId: RQ00000000000000000000000000000001
     CreateApiKeyForbidden:
       description: As for any management request (account_forbidden, permission_denied, address_not_allowed), or the key would hold, or already holds, a permission the key making the change does not (permission_escalation).
       headers:
@@ -3447,7 +3501,7 @@ components:
             code: permission_escalation
             requestId: RQ00000000000000000000000000000001
     KeyNotFound:
-      description: No such key on this account. A key on another account gets the same response.
+      description: No such key on this account (not_found). A key on another account gets the same response.
       headers:
         Request-Id:
           $ref: '#/components/headers/RequestId'
@@ -3467,8 +3521,29 @@ components:
             status: 404
             code: not_found
             requestId: RQ00000000000000000000000000000001
-    ManagementConflict:
-      description: The key has expired, so it cannot be changed (key_expired). Or the account's state does not allow this. It is closed for good (account_closed), a child can only be made under an active account and a key only on an account whose whole chain is active (account_not_active), the accounts below it must close first (open_subaccounts), or the tree is as deep as it can be (nesting_too_deep).
+    AccountClosed:
+      description: The account is closed for good (account_closed), so its spend cap, whether it is paused, its webhook and its signing secret cannot be changed.
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            code: account_closed
+            requestId: RQ00000000000000000000000000000001
+    OpenSubaccounts:
+      description: An account below it is still open, so this account cannot be closed yet (open_subaccounts).
       headers:
         Request-Id:
           $ref: '#/components/headers/RequestId'
@@ -3487,6 +3562,69 @@ components:
             title: Conflict
             status: 409
             code: open_subaccounts
+            requestId: RQ00000000000000000000000000000001
+    SubaccountConflict:
+      description: A subaccount can be made only under an active account (account_not_active), and the tree can be only so deep (nesting_too_deep).
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            code: account_not_active
+            requestId: RQ00000000000000000000000000000001
+    KeyAccountConflict:
+      description: A key can be made only on an account whose whole chain is active. The account is closed for good (account_closed), or it or an account above it is paused or closed (account_not_active).
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            code: account_not_active
+            requestId: RQ00000000000000000000000000000001
+    KeyExpired:
+      description: The key has expired, so it cannot be changed (key_expired).
+      headers:
+        Request-Id:
+          $ref: '#/components/headers/RequestId'
+        RateLimit-Limit:
+          $ref: '#/components/headers/RateLimitLimit'
+        RateLimit-Remaining:
+          $ref: '#/components/headers/RateLimitRemaining'
+        RateLimit-Reset:
+          $ref: '#/components/headers/RateLimitReset'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Conflict
+            status: 409
+            code: key_expired
             requestId: RQ00000000000000000000000000000001
     InvalidManagementRequest:
       description: The request was malformed, or carried a query string or body this operation does not accept (invalid_request). Nothing changed.
@@ -3733,7 +3871,7 @@ components:
           example:
             status: ok
     InvalidRequest:
-      description: The request carried a query string or body, which this endpoint does not accept.
+      description: The request carried a query string or body, which this endpoint does not accept (invalid_request).
       headers:
         Request-Id:
           $ref: '#/components/headers/RequestId'
@@ -3777,7 +3915,7 @@ components:
             code: rate_limited
             requestId: RQ00000000000000000000000000000001
     NotReady:
-      description: At least one dependency is unavailable. Retry after it recovers.
+      description: At least one dependency is unavailable, so the service is not ready (not_ready). Retry after it recovers.
       headers:
         Request-Id:
           $ref: '#/components/headers/RequestId'
@@ -3798,7 +3936,7 @@ components:
             code: not_ready
             requestId: RQ00000000000000000000000000000001
     InternalError:
-      description: Unexpected server failure before the response began. Report the Request-Id when contacting support.
+      description: Unexpected server failure (internal_error) before the response began. Report the Request-Id when contacting support.
       headers:
         Request-Id:
           $ref: '#/components/headers/RequestId'

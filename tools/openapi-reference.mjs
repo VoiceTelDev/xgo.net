@@ -273,11 +273,19 @@ function headersOf(spec, headers = {}) {
 		});
 }
 
-/** Marks up each known error code where a description names it in parentheses. */
+/**
+ * Marks up each known error code that a description names inside parentheses, alone
+ * or among other codes and words: a response says which codes it can carry, and some
+ * name several. A parenthesis that already holds markup or an escaped character is
+ * left as it is.
+ */
 function markCodes(html, codes) {
-	return html.replace(/\(([a-z_]+)\)/g, (whole, word) =>
-		codes.includes(word) ? `(<code>${word}</code>)` : whole
-	);
+	return html.replace(/\(([^()]*)\)/g, (whole, inside) => {
+		if (/[<&]/.test(inside)) {
+			return whole;
+		}
+		return `(${inside.replace(/[a-z_]+/g, (word) => (codes.includes(word) ? `<code>${word}</code>` : word))})`;
+	});
 }
 
 function responsesOf(spec, responses, override, codes) {

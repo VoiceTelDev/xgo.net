@@ -44,7 +44,7 @@ description: "Combine available caller-name, carrier, and routing information in
 							["Caller ID name", "callerName.value", "EXAMPLE BUSINESS"],
 							["Carrier", "carrier.ocn", "9101"],
 							["Location Routing Number", "routing.lrn", "2125550000"],
-							["Routing context", "routing.state · routing.lata", "NY · 132"]
+							["Routing context", "region · routing.lata", "NY · 132"]
 						] %}
 						{%- for row in rows %}
 						<div class="trace{% if loop.last %} trace--last{% endif %}">
