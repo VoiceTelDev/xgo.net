@@ -53,14 +53,14 @@ Status language is deliberate: GhostVerify is always "Coming soon" or "In develo
 
 ## API reference
 
-`/developers/api/` is generated from `src/developers/openapi.yaml`, the public copy of `api/openapi.yaml` in the API's own repository. Nothing about an operation is written by hand: its parameters, fields, errors, and examples all come from the spec. To publish a new version of the API, make the copy again and rebuild:
+`/developers/api/` is generated from `src/developers/openapi.yaml`, the public copy of `api/openapi.yaml` in the API's own repository. Nothing about an operation is written by hand: its parameters, fields, errors, and examples all come from the spec. After the API has a new release, make the copy again and rebuild:
 
 ```bash
 npm run sync-spec
 npm run quality
 ```
 
-`npm run sync-spec` reads the spec as it is on `origin/master` of `../api.xgo.net`, or the path given after `--`. It does not read that checkout's working tree, which can sit on an old commit while `origin/master` is current; it says which commit it took, and `git fetch` there brings the newest. Do not copy the spec over by hand. The public copy leaves out what `RULES` in `tools/sync-spec.mjs` names, and is otherwise the source line for line. The pages are built from the copy, so what a rule hides is gone from the spec file and from the pages alike. A rule that no longer fits the source stops the sync, and so does a line that still mentions something hidden, so a changed spec cannot publish it by accident. A test holds the committed copy to the same rules. To publish something that is left out, remove its rules and sync again.
+`npm run sync-spec` reads the spec as it is at the latest release of `../api.xgo.net`, its highest tag `vX.Y.Z` as last fetched there, or the path given after `--`. It reads neither master, which can hold a change that no release carries yet, nor that checkout's working tree, which can sit on an old commit; it says which tag and commit it took, and `git fetch --tags` there brings the newest. Do not copy the spec over by hand. The public copy leaves out what `RULES` in `tools/sync-spec.mjs` names, and is otherwise the source line for line. The pages are built from the copy, so what a rule hides is gone from the spec file and from the pages alike. A rule that no longer fits the source stops the sync, and so does a line that still mentions something hidden, so a changed spec cannot publish it by accident. A test holds the committed copy to the same rules. To publish something that is left out, remove its rules and sync again.
 
 The copy is published as it is, so it is excluded from Prettier. `src/_data/api.js` holds the few things the spec does not say: which product's price each lookup example charges (from `products.json`), what each billing reason and group status means, and the permission the lookups need. A reason or status the spec adds fails the build until it is described there.
 
