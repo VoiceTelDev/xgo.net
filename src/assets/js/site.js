@@ -34,7 +34,10 @@
 		});
 	}
 
-	// Homepage lookup demo
+	// Homepage lookup demo. The rows as the page renders them are Phone Enrichment's answer, whose
+	// values sit in groups (callerName.value). The single lookups answer flat (callerName), so each
+	// of their tabs names its own members in `rows`, by row. A carrier answer has no routing, so
+	// its last row is the number's state or province.
 	const demo = document.querySelector("[data-demo]");
 	if (demo) {
 		const products = {
@@ -43,16 +46,26 @@
 				on: [0, 1, 2, 3],
 				note: "caller name, carrier, and routing intelligence in one lookup",
 			},
-			cnam: { name: "Caller Name Lookup", on: [0], note: "the available caller ID name" },
+			cnam: {
+				name: "Caller Name Lookup",
+				on: [0],
+				note: "the available caller ID name",
+				rows: { 0: { key: "callerName" } },
+			},
 			carrier: {
 				name: "Carrier Lookup",
 				on: [1, 3],
-				note: "carrier identifiers and routing context",
+				note: "the carrier's identifier and the number's state or province",
+				rows: {
+					1: { key: "ocn" },
+					3: { name: "State or province", key: "region", value: "NY" },
+				},
 			},
 			lrn: {
 				name: "LRN Lookup",
 				on: [2, 3],
 				note: "the Location Routing Number and routing attributes",
+				rows: { 2: { key: "lrn" }, 3: { key: "region · lata" } },
 			},
 		};
 		const tabs = demo.querySelectorAll("[data-tab]");
@@ -60,6 +73,14 @@
 		const nameEl = demo.querySelector("[data-product-name]");
 		const noteEl = demo.querySelector("[data-product-note]");
 		const countEl = demo.querySelector("[data-field-count]");
+		const parts = ["name", "key", "value"];
+		// Each row's name, member and value as rendered, for the tabs that do not name their own.
+		const rendered = Array.from(rows, function (row) {
+			return parts.map(function (part) {
+				const el = row.querySelector(".trace__" + part);
+				return { el: el, text: el.textContent };
+			});
+		});
 
 		function select(id) {
 			const product = products[id];
@@ -70,14 +91,18 @@
 					tab.getAttribute("data-tab") === id ? "true" : "false"
 				);
 			});
-			rows.forEach(function (row) {
-				const on = product.on.indexOf(Number(row.getAttribute("data-field"))) !== -1;
-				row.classList.toggle("is-off", !on);
+			rows.forEach(function (row, i) {
+				const field = Number(row.getAttribute("data-field"));
+				row.classList.toggle("is-off", product.on.indexOf(field) === -1);
+				const own = (product.rows && product.rows[field]) || {};
+				rendered[i].forEach(function (shown, p) {
+					shown.el.textContent = own[parts[p]] || shown.text;
+				});
 			});
 			nameEl.textContent = product.name;
 			noteEl.textContent = product.note;
 			countEl.textContent =
-				product.on.length + (product.on.length === 1 ? " field group" : " field groups");
+				product.on.length + (product.on.length === 1 ? " field" : " fields");
 		}
 
 		tabs.forEach(function (tab) {
