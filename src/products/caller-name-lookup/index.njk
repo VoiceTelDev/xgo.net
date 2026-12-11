@@ -112,9 +112,12 @@ description: "Retrieve the available caller ID name for a North American phone n
 		<div class="split__body">
 			<h2 id="get-title" class="h2">What you get back.</h2>
 			<ul class="returns">
-				<li class="returns__item">{{ dot("dot--9") }}Submitted phone number</li>
-				<li class="returns__item">{{ dot("dot--9") }}Available caller ID name</li>
-				<li class="returns__item">{{ dot("dot--9") }}Lookup status</li>
+				<li class="returns__item returns__item--split"><span class="returns__name">{{ dot("dot--9") }}Submitted phone number</span><span class="returns__code">phoneNumber</span></li>
+				<li class="returns__item returns__item--split"><span class="returns__name">{{ dot("dot--9") }}Available caller ID name</span><span class="returns__code">callerName</span></li>
+				<li class="returns__item returns__item--split"><span class="returns__name">{{ dot("dot--9") }}Lookup status</span><span class="returns__code">status</span></li>
+				<li class="returns__item returns__item--split"><span class="returns__name">{{ dot("dot--9") }}Country</span><span class="returns__code">country</span></li>
+				<li class="returns__item returns__item--split"><span class="returns__name">{{ dot("dot--9") }}State or province</span><span class="returns__code">region</span></li>
+				<li class="returns__item returns__item--split"><span class="returns__name">{{ dot("dot--9") }}Type of company holding the number</span><span class="returns__code">numberType</span></li>
 			</ul>
 			<div class="callout">
 				{{ dot("dot--11 dot--hollow") }}
