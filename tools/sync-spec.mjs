@@ -2,13 +2,17 @@
  * Makes src/developers/openapi.yaml, the public copy of the API's OpenAPI spec, from the spec in
  * the API's own repository:
  *
- *   npm run sync-spec                           reads origin/master of ../api.xgo.net
+ *   npm run sync-spec                           reads the latest release of ../api.xgo.net
  *   npm run sync-spec -- path/to/openapi.yaml   reads another copy
  *
- * The default is the spec as it is on that repository's master, as last fetched, and not the
- * file in its working tree. A working tree can sit on an old commit while origin/master is
- * current, and a spec read from it would publish the old shapes again. The command says which
- * commit it took; `git fetch` in that repository brings the newest.
+ * The default is the spec as it is at that repository's latest release: its newest vX.Y.Z tag, as
+ * last fetched there. It is not the file in the working tree, which can sit on an old commit or
+ * hold changes no commit has yet, and not master, which can hold a change that no release carries
+ * yet: a spec read from either can differ from the calls the service answers with. The
+ * reference's Version is then the one the released document declares, which the Deploy gate holds
+ * to the release's own major and minor (the API's docs/RUNBOOK.md, Numbering a release). The
+ * command says which tag and commit it took; `git fetch --tags` in that repository brings the
+ * newest.
  *
  * RULES says what the public copy leaves out; tools/public-spec.mjs explains each kind of rule.
  * To publish something that is left out, remove its rules and run this again.
@@ -33,32 +37,63 @@ export function mainCheckout(root = ROOT) {
 	return resolve(root, common.trim(), "..");
 }
 
-/** The API's repository, beside the main checkout. Asked for only when the spec is read from it. */
-const apiDir = () => resolve(mainCheckout(), "../api.xgo.net");
-/** Where the spec is read in it: its master as last fetched, never the working tree. */
-const ON_MASTER = "origin/master:api/openapi.yaml";
+/**
+ * The API's repository, beside the main checkout of the one given: this repository, or the one a
+ * worktree was made from. Asked for only when the spec is read from it.
+ */
+export function apiDir(root = ROOT) {
+	return resolve(mainCheckout(root), "../api.xgo.net");
+}
+/**
+ * A release of the API: a vX.Y.Z tag, the only kind its Deploy workflow takes. The newest is
+ * chosen by comparing the three numbers as numbers, so v0.10.0 is newer than v0.9.0.
+ */
+const RELEASE = /^v(\d+)\.(\d+)\.(\d+)$/;
 const TARGET = resolve(ROOT, "src/developers/openapi.yaml");
 
-/**
- * The spec as it is on the API's master, and the commit it came from. Fails with what to do
- * when that repository has no origin/master, as before its first fetch.
- */
-export function specOnMaster(dir = apiDir()) {
-	// Only git's own output is kept; its complaints are replaced by the message below.
-	const git = (...args) =>
+// Only git's own output is kept; a complaint is replaced where the message below says more.
+const gitIn =
+	(dir) =>
+	(...args) =>
 		execFileSync("git", ["-C", dir, ...args], {
 			encoding: "utf8",
 			stdio: ["ignore", "pipe", "ignore"],
 		});
-	let commit;
-	try {
-		commit = git("rev-parse", "--short", "origin/master").trim();
-	} catch {
+
+/** Where one [major, minor, patch] stands next to another: negative, zero or positive. */
+const byNumbers = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+
+/**
+ * The newest release tag in a repository. Any other tag is passed over, a pre-release
+ * (v0.9.0-rc.1) and a marker (v1) among them. Undefined when the repository has no release.
+ */
+export function latestReleaseTag(dir = apiDir()) {
+	let newest;
+	for (const tag of gitIn(dir)("tag", "--list", "v*").split("\n")) {
+		const numbers = RELEASE.exec(tag)?.slice(1).map(Number);
+		if (numbers && (!newest || byNumbers(numbers, newest.numbers) > 0))
+			newest = { tag, numbers };
+	}
+	return newest?.tag;
+}
+
+/**
+ * The spec as it is at the API's latest release, with the tag and the commit it came from. Fails
+ * with what to do when that repository has no release, as before its tags are fetched.
+ */
+export function specAtRelease(dir = apiDir()) {
+	const tag = latestReleaseTag(dir);
+	if (!tag) {
 		throw new Error(
-			`No origin/master in ${dir}. Fetch it there (git fetch) and run this again, or pass the path of api/openapi.yaml after --.`
+			`No release tag (vX.Y.Z) in ${dir}. Fetch its tags there (git fetch --tags) and run this again, or pass the path of api/openapi.yaml after --.`
 		);
 	}
-	return { text: git("show", ON_MASTER), commit };
+	const git = gitIn(dir);
+	return {
+		text: git("show", `${tag}:api/openapi.yaml`),
+		tag,
+		commit: git("rev-parse", "--short", `${tag}^{commit}`).trim(),
+	};
 }
 
 /**
@@ -98,9 +133,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 		from = resolve(process.argv[2]);
 		spec = readFileSync(from, "utf8");
 	} else {
-		const onMaster = specOnMaster();
-		spec = onMaster.text;
-		from = `${apiDir()}, origin/master at ${onMaster.commit} (fetch there for the newest)`;
+		const onRelease = specAtRelease();
+		spec = onRelease.text;
+		from = `${apiDir()}, release ${onRelease.tag} at ${onRelease.commit} (fetch --tags there for the newest)`;
 	}
 	const { text, removed } = publicSpec(spec, RULES);
 	writeFileSync(TARGET, text);
