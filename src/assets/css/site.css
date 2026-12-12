@@ -4352,6 +4352,127 @@ a.sol-card:hover {
 	margin-top: 8px;
 }
 
+.playground__bulk {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+	padding: 22px 24px;
+}
+
+.playground__bulk > [hidden] {
+	display: none;
+}
+
+.playground__bulk-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 16px 24px;
+}
+
+.playground__bulk-head > div:first-child {
+	flex: 1 1 320px;
+}
+
+.playground__bulk-templates {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.playground__bulk-rules,
+.playground__bulk-rejected {
+	margin: 0;
+	padding-left: 18px;
+	list-style: disc;
+}
+
+.playground__bulk-rules li + li {
+	margin-top: 4px;
+}
+
+.playground__bulk-rejected {
+	max-height: 200px;
+	margin-top: 8px;
+	overflow-y: auto;
+}
+
+.playground__bulk-form {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+}
+
+.playground__bulk-drop {
+	padding: 18px 20px;
+	border: 1px dashed var(--line-strong);
+	border-radius: var(--radius-md);
+}
+
+.playground__bulk-drop.is-dragover {
+	border-color: var(--ink);
+	background: var(--mist);
+}
+
+.playground__bulk-drop-label {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.playground__bulk-progress {
+	width: 100%;
+	height: 10px;
+	margin-top: 8px;
+}
+
+.playground__bulk-results {
+	padding-top: 18px;
+	border-top: 1px solid var(--line);
+}
+
+.playground__bulk-results-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 12px;
+}
+
+.playground__bulk-table-wrap {
+	overflow-x: auto;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-md);
+}
+
+.playground__bulk-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 13px;
+}
+
+.playground__bulk .playground__bulk-table-wrap .playground__bulk-table th,
+.playground__bulk .playground__bulk-table-wrap .playground__bulk-table td {
+	padding: 8px 10px;
+	border-bottom: 1px solid var(--line);
+	text-align: left;
+	white-space: nowrap;
+}
+
+.playground__bulk .playground__bulk-table-wrap .playground__bulk-table th {
+	font-weight: 600;
+	background: var(--mist);
+}
+
+.playground__bulk-pager {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin-top: 12px;
+}
+
 /* On a narrow screen the reference's navigation becomes a row of links; the playground's
    groups stay a list. */
 @media (width <= 960px) {

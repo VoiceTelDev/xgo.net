@@ -7,6 +7,7 @@
  * markup set is the operation's description, which the site's own build wrote.
  */
 
+import * as bulkPanel from "./bulk-panel.js";
 import * as core from "./core.js";
 import * as keys from "./key-store.js";
 
@@ -66,6 +67,7 @@ function boot(rootEl) {
 		},
 	};
 	rootEl.classList.add("is-ready");
+	state.bulk = bulkPanel.mount(rootEl, state.api);
 	wireKey(state);
 	wireOperation(state);
 	window.addEventListener("hashchange", () => select(state, core.opFromHash(location.hash)));
@@ -280,6 +282,9 @@ function permit(state) {
 	for (const link of el.nav.querySelectorAll("[data-op]")) {
 		const target = state.ops.find((candidate) => candidate.id === link.dataset.op);
 		link.classList.toggle("is-locked", !core.access(target, state.identity).ok);
+	}
+	if (state.bulk) {
+		state.bulk.permit(state.identity, state.unusable);
 	}
 	curl(state);
 }
