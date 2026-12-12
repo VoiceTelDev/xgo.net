@@ -12,6 +12,7 @@ export default defineConfig({
 				"tools/public-spec.mjs",
 				"tools/playground.mjs",
 				"src/assets/js/playground/core.js",
+				"src/assets/js/playground/bulk.js",
 			],
 			thresholds: {
 				statements: 100,

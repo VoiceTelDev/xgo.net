@@ -54,6 +54,115 @@ csp: true
 			</form>
 		</section>
 
+		<section class="panel playground__bulk" data-bulk-panel aria-labelledby="playground-bulk-title">
+			<div class="playground__bulk-head">
+				<div>
+					<h2 id="playground-bulk-title" class="h3">Bulk spreadsheet upload</h2>
+					<p class="text-sm text-slate">Upload a CSV or Excel (<code>.xlsx</code>) file up to 4&nbsp;MiB, review the preview and cost, confirm to run, and download the results.</p>
+				</div>
+				<div class="playground__bulk-templates">
+					<span class="text-sm text-slate">Template:</span>
+					<a class="btn btn--line btn--sm" href="/assets/templates/caller-name.csv" download="caller-name.csv" data-bulk-tpl-csv>CSV</a>
+					<a class="btn btn--line btn--sm" href="/assets/templates/caller-name.xlsx" download="caller-name.xlsx" data-bulk-tpl-xlsx>XLSX</a>
+				</div>
+			</div>
+
+			<ul class="playground__bulk-rules text-sm text-slate">
+				<li>One number is looked up for each row: the first valid phone number in it, reading from the left. To look up a second phone column, put its numbers on rows of their own.</li>
+				<li>Your other columns come back ahead of the answers. A value a spreadsheet could take for a formula, such as a number starting with a plus sign, comes back with a single quote in front. A header row is optional, and must not contain a digit.</li>
+				<li>A row with no valid number is left out and not charged. A number listed twice is looked up, and charged, twice.</li>
+				<li>At most 10,000 rows. In a workbook only the first sheet is read, and one with formulas, macros or links to other files is refused.</li>
+			</ul>
+
+			<p class="notice playground__note" data-bulk-access hidden></p>
+
+			<form class="playground__bulk-form" data-bulk-form novalidate>
+				<div class="playground__fields">
+					<div class="field">
+						<label class="field__label" for="bulk-product">Product</label>
+						<select class="input" id="bulk-product" data-bulk-product>
+							<option value="caller-name">Caller Name (caller-name)</option>
+							<option value="carrier">Carrier (carrier)</option>
+							<option value="lrn">LRN (lrn)</option>
+							<option value="enrichment">Enrichment (enrichment)</option>
+						</select>
+					</div>
+					<div class="field">
+						<label class="field__label" for="bulk-idempotency">Idempotency-Key</label>
+						<input class="input" id="bulk-idempotency" type="text" data-bulk-idempotency spellcheck="false" autocomplete="off">
+					</div>
+				</div>
+
+				<div class="playground__bulk-drop" data-bulk-drop>
+					<label class="playground__bulk-drop-label">
+						<span>Drop a <code>.csv</code> or <code>.xlsx</code> file here, or choose a file</span>
+						<input class="playground__bulk-file" id="bulk-file" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-bulk-file>
+					</label>
+					<p class="text-sm text-slate" data-bulk-file-name>No file chosen</p>
+				</div>
+
+				<p class="form__error" data-bulk-error role="alert" hidden></p>
+
+				<div class="playground__actions">
+					<button type="submit" class="btn btn--ink btn--sm" data-bulk-upload disabled>Upload &amp; preview</button>
+				</div>
+			</form>
+
+			<div class="playground__bulk-preview" data-bulk-preview hidden>
+				<h3 class="h3">Preview</h3>
+				<p class="text-sm" data-bulk-preview-summary aria-live="polite"></p>
+				<details class="text-sm" data-bulk-rejected hidden>
+					<summary>Rows left out (the first 100)</summary>
+					<ul class="playground__bulk-rejected" data-bulk-rejected-list></ul>
+				</details>
+			</div>
+
+			<div class="playground__confirm" data-bulk-confirm role="alertdialog" aria-labelledby="bulk-confirm-title" aria-describedby="bulk-confirm-text" hidden>
+				<p class="playground__confirm-title" id="bulk-confirm-title" data-bulk-confirm-title></p>
+				<p class="text-sm" id="bulk-confirm-text" data-bulk-confirm-text></p>
+				<p class="notice playground__note" data-bulk-confirm-charge></p>
+				<div class="playground__actions">
+					<button type="button" class="btn btn--ink btn--sm" data-bulk-confirm-send>Confirm &amp; start</button>
+					<button type="button" class="btn btn--line btn--sm" data-bulk-confirm-cancel>Cancel</button>
+				</div>
+			</div>
+
+			<div class="playground__bulk-status" data-bulk-status hidden>
+				<p class="text-sm" data-bulk-status-text aria-live="polite"></p>
+				<progress class="playground__bulk-progress" max="1" value="0" data-bulk-progress></progress>
+			</div>
+
+			<div class="playground__bulk-results" data-bulk-results hidden>
+				<div class="playground__bulk-results-head">
+					<div>
+						<h3 class="h3">Results</h3>
+						<p class="text-sm text-slate" data-bulk-results-info aria-live="polite"></p>
+					</div>
+					<div class="playground__actions">
+						<button type="button" class="btn btn--line btn--sm" data-bulk-dl-csv>Download CSV</button>
+						<button type="button" class="btn btn--line btn--sm" data-bulk-dl-xlsx>Download XLSX</button>
+					</div>
+				</div>
+				<div class="playground__bulk-table-wrap">
+					<table class="playground__bulk-table" data-bulk-table></table>
+				</div>
+				<div class="playground__bulk-pager">
+					<button type="button" class="btn btn--line btn--sm" data-bulk-prev disabled>Previous</button>
+					<span class="text-sm text-slate" data-bulk-page-info></span>
+					<button type="button" class="btn btn--line btn--sm" data-bulk-next disabled>Next</button>
+				</div>
+			</div>
+
+			<section class="code playground__curl" aria-label="Bulk upload curl command">
+				<div class="code__head">
+					<p class="code__name">curl</p>
+					<button type="button" class="btn btn--line-dark btn--sm" data-bulk-curl-copy>Copy</button>
+				</div>
+				<pre class="code__body" tabindex="0" data-bulk-curl></pre>
+			</section>
+			<p class="form__note">The command reads your key from <code>$XGO_API_KEY</code>. The key saved here is never put in it, or anywhere else on this page.</p>
+		</section>
+
 		<div class="api-layout playground__layout">
 			<nav class="api-nav playground__nav" aria-label="Operations" data-op-nav>
 				<p class="label">Operations</p>
