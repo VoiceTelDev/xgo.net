@@ -78,7 +78,7 @@ Without JavaScript the forms cannot pass the Turnstile check, so they post to th
 
 ## Staging mode
 
-The Deploy workflow currently builds with `XGO_STAGING=1`. In that mode the coming-soon page stays at `/`, the real homepage is served at `/new/`, every page carries `noindex, nofollow`, `robots.txt` disallows crawling, and no sitemap is written. All interior pages are live at their final URLs (for example `/products/`), just unlinked from `/`, so anyone with a URL can open them. To preview staging locally:
+The site is launched, so the Deploy workflow no longer builds in staging mode; the mode stays for a build that should not be found yet. With `XGO_STAGING=1` the coming-soon page stays at `/`, the real homepage is served at `/new/`, every page carries `noindex, nofollow`, `robots.txt` disallows crawling, and no sitemap is written. All interior pages keep their final URLs (for example `/products/`), just unlinked from `/`, so anyone with a URL can open them. To preview staging locally:
 
 ```bash
 XGO_STAGING=1 npm run build && npx serve _site   # or any static server
@@ -127,7 +127,7 @@ XGO_MIXPANEL_TOKEN=local XGO_MIXPANEL_API_HOST=http://localhost:8080/mp npm run 
 
 ## Launch checklist
 
-- [ ] Delete `XGO_STAGING=1` from the build step in `.github/workflows/deploy.yml` so the real homepage is served at `/`, pages become indexable, and the sitemap is published.
+- [x] Delete `XGO_STAGING=1` from the build step in `.github/workflows/deploy.yml` so the real homepage is served at `/`, pages become indexable, and the sitemap is published.
 
 - [x] Approved per-lookup prices are on `/pricing/` (set 2026-11-24 in `src/_data/products.json`). Confirm the portal's admin settings carry the same four prices before launch.
 - [ ] Have counsel review `/terms/` and `/privacy/`, then remove the `noindex: true` front matter on both pages. Both are the agreements in effect and carry no draft notice.

@@ -29,8 +29,8 @@ jobs:
         run: npm ci
 
       - name: Quality checks
-        # XGO_STAGING=1 keeps the coming-soon page at / and stages the new site at /new/ with
-        # noindex. Delete the variable to launch the real homepage at /.
+        # The site is launched: the build serves the real homepage at /, leaves pages indexable
+        # and writes the sitemap. Staging mode (XGO_STAGING=1, see the README) is not used here.
         #
         # The published pages send their analytics to the Mixpanel project that the repository
         # variable XGO_MIXPANEL_TOKEN names. With no such variable they load no analytics. Only
@@ -41,7 +41,7 @@ jobs:
         run: |
           npm run format:check
           npm run lint
-          XGO_STAGING=1 XGO_MIXPANEL_TOKEN="$MIXPANEL_TOKEN" XGO_MIXPANEL_API_HOST="$MIXPANEL_API_HOST" npm run build
+          XGO_MIXPANEL_TOKEN="$MIXPANEL_TOKEN" XGO_MIXPANEL_API_HOST="$MIXPANEL_API_HOST" npm run build
           npm run lint:html
           npm run test:coverage
 
