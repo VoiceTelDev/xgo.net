@@ -305,6 +305,34 @@ describe("site build", () => {
 		}
 	});
 
+	it("sends a visitor who kept the staged homepage's address to the homepage", async () => {
+		const pages = await build();
+		const forward = pages.find((p) => p.url === "/new/");
+
+		expect(forward).toBeDefined();
+		expect(forward.content).toContain('<meta http-equiv="refresh" content="0; url=/">');
+		expect(forward.content).toContain('<link rel="canonical" href="https://xgo.net/">');
+		expect(forward.content).toContain('<meta name="robots" content="noindex">');
+		// Whoever's browser does not follow the forward still has a way on.
+		expect(forward.content).toContain('<a href="/">');
+		expect(forward.content).not.toContain("site-header");
+		expect(pages.find((p) => p.url === "/sitemap.xml").content).not.toContain("/new/");
+
+		// It only passes a visitor on, so it is no page view: it carries no analytics.
+		process.env.XGO_MIXPANEL_TOKEN = "test-token";
+		try {
+			const tracked = await new Eleventy("src", "_site", {
+				quietMode: true,
+				configPath: "eleventy.config.js",
+			}).toJSON();
+			expect(tracked.find((p) => p.url === "/pricing/").content).toContain("analytics.js");
+			expect(tracked.find((p) => p.url === "/new/").content).not.toContain("analytics.js");
+			expect(tracked.find((p) => p.url === "/new/").content).not.toContain("test-token");
+		} finally {
+			delete process.env.XGO_MIXPANEL_TOKEN;
+		}
+	});
+
 	it("loads analytics on no page unless XGO_MIXPANEL_TOKEN names a project, and then on every page but the playground", async () => {
 		const pages = await build();
 		for (const page of pages.filter((p) => typeof p.content === "string")) {
