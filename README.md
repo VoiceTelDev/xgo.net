@@ -78,7 +78,7 @@ Without JavaScript the forms cannot pass the Turnstile check, so they post to th
 
 ## Staging mode
 
-The site is launched, so the Deploy workflow no longer builds in staging mode; the mode stays for a build that should not be found yet. With `XGO_STAGING=1` the coming-soon page stays at `/`, the real homepage is served at `/new/`, every page carries `noindex, nofollow`, `robots.txt` disallows crawling, and no sitemap is written. All interior pages keep their final URLs (for example `/products/`), just unlinked from `/`, so anyone with a URL can open them. To preview staging locally:
+The site is launched, so the Deploy workflow no longer builds in staging mode; the mode stays for a build that should not be found yet. With `XGO_STAGING=1` the coming-soon page stays at `/`, the real homepage is served at `/new/`, every page carries `noindex, nofollow`, `robots.txt` disallows crawling, and no sitemap is written. All interior pages keep their final URLs (for example `/products/`), just unlinked from `/`, so anyone with a URL can open them. A launched build writes a small page at `/new/` instead (`src/staged-home.njk`) that forwards to `/`, for anyone who kept the staged address. To preview staging locally:
 
 ```bash
 XGO_STAGING=1 npm run build && npx serve _site   # or any static server

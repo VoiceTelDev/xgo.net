@@ -4488,7 +4488,7 @@ a.sol-card:hover {
 	}
 }
 
-/* Coming-soon page (staging mode only) */
+/* Pages that stand alone: coming soon (staging mode) and the forward from /new/ (a launched build) */
 
 .coming-soon {
 	display: grid;
