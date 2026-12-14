@@ -165,7 +165,8 @@ describe("site build", () => {
 		expect(sitemap.content).toContain("<loc>https://xgo.net/developers/api/</loc>");
 		expect(sitemap.content).toContain("<loc>https://xgo.net/developers/api/webhooks/</loc>");
 		expect(sitemap.content).not.toContain("404.html");
-		expect(sitemap.content).not.toContain("/terms/");
+		expect(sitemap.content).toContain("<loc>https://xgo.net/terms/</loc>");
+		expect(sitemap.content).toContain("<loc>https://xgo.net/privacy/</loc>");
 	});
 
 	it("documents every operation in the OpenAPI spec", async () => {
