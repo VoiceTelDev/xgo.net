@@ -5,7 +5,7 @@
 		"code": "callerName · carrier · routing",
 		"tagline": "More information from every phone number.",
 		"short": "Caller name, carrier, and routing intelligence in one lookup.",
-		"price": "0.01"
+		"price": "0.015"
 	},
 	"cnam": {
 		"name": "Caller Name Lookup",
@@ -13,7 +13,7 @@
 		"code": "callerName",
 		"tagline": "Find the name on the caller ID record.",
 		"short": "Available caller ID name.",
-		"price": "0.0087"
+		"price": "0.012"
 	},
 	"carrier": {
 		"name": "Carrier Lookup",
@@ -21,7 +21,7 @@
 		"code": "ocn",
 		"tagline": "Find the network behind the number.",
 		"short": "The carrier's identifier, the type of company that holds the number, and its state or province.",
-		"price": "0.0031"
+		"price": "0.0053"
 	},
 	"lrn": {
 		"name": "LRN Lookup",
@@ -29,7 +29,7 @@
 		"code": "lrn · lata",
 		"tagline": "Get the routing information behind the number.",
 		"short": "The routing number and LATA, with the number's state or province and the type of company that holds it.",
-		"price": "0.0031"
+		"price": "0.0053"
 	},
 	"bulk": {
 		"name": "Bulk Phone Enrichment",
